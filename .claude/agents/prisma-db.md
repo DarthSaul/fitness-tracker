@@ -59,7 +59,7 @@ Programs are never modified by users. User progress is tracked through UserProgr
 5. Review the generated SQL in `prisma/migrations/` to confirm it matches intent
 6. If the migration creates a table, append `ALTER TABLE "<Table>" ENABLE ROW LEVEL SECURITY;` for each new table to its `migration.sql` (see Row Level Security below)
 7. Run `npx prisma migrate dev` to apply the edited migration
-8. If the migration looks wrong, fix the schema or migration SQL, then run `npx prisma migrate reset` to drop and recreate the development database and replay all migrations from scratch, followed by `npx prisma migrate dev` to generate a corrected migration
+8. If the generated migration looks wrong at step 5, don't apply it: delete its folder in `prisma/migrations/`, fix the schema, and go back to step 4 to regenerate it. Use `npx prisma migrate reset` only to rebuild a development database whose applied migrations are already correct
 
 ## Row Level Security
 
