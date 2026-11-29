@@ -57,7 +57,20 @@ Programs are never modified by users. User progress is tracked through UserProgr
 3. Run `npx prisma format` for consistent formatting
 4. Run `npx prisma migrate dev --name descriptive-name` to generate and apply the migration
 5. Review the generated SQL in `prisma/migrations/` to confirm it matches intent
-6. If the migration looks wrong, fix the schema or migration SQL, then run `npx prisma migrate reset` to drop and recreate the development database and replay all migrations from scratch, followed by `npx prisma migrate dev` to generate a corrected migration
+6. If the migration creates a table, append `ALTER TABLE "<Table>" ENABLE ROW LEVEL SECURITY;` for each new table to its `migration.sql` (see Row Level Security below)
+7. If the migration looks wrong, fix the schema or migration SQL, then run `npx prisma migrate reset` to drop and recreate the development database and replay all migrations from scratch, followed by `npx prisma migrate dev` to generate a corrected migration
+
+## Row Level Security
+
+Every table in `public` must have RLS enabled. Prisma doesn't add it, so the migration that creates a table has to:
+
+```sql
+ALTER TABLE "NewTable" ENABLE ROW LEVEL SECURITY;
+```
+
+- Add no policies. The app connects as the `postgres` role, which owns the tables and bypasses RLS; RLS with no policies blocks Supabase's REST API (anon/authenticated keys), which the app never uses.
+- See `20260722023426_add_pt_routine_rls_and_checks` and `20261129215000_enable_rls_social_tables` for the pattern. The latter fixed nine social tables that shipped without it.
+- After applying a migration to the hosted DB, Supabase's security advisor should show no `rls_disabled_in_public` findings.
 
 ## Seed Script Pattern
 
