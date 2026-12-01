@@ -8,7 +8,7 @@ defineRouteMeta({
       "Creates a post by the authenticated user: `{ body?, photoIds?, workoutSessionId? | standaloneSessionId? }`. "
       + 'Up to 4 photos uploaded via POST /api/post-photos, attached in the given order. At most one of the caller\'s own '
       + 'COMPLETED workouts (ids from GET /api/history) may be shared, once per workout; only its program name (or, for a '
-      + 'standalone workout, its collection name) is ever shown. Text may be empty only when there is a photo or a shared workout. '
+      + 'standalone workout, its collection name; nothing at all for a custom workout) is ever shown. Text may be empty only when there is a photo or a shared workout. '
       + "Who can see it follows the author's profile visibility (PUBLIC: anyone not blocked; PRIVATE: accepted "
       + 'followers). Rate-limited to 30 posts per hour per user.',
     responses: {
@@ -24,7 +24,7 @@ defineRouteMeta({
 
 /**
  * The post's share snapshot (program name, or a standalone workout's
- * collection name), once the session is confirmed as the caller's own
+ * collection name, null for a custom workout), once the session is confirmed as the caller's own
  * and COMPLETED. Someone else's session is the same 404 as a missing one.
  * @throws {H3Error} 404, 409
  */
@@ -51,7 +51,10 @@ async function shareColumns(tx: Prisma.TransactionClient, share: WorkoutShareInp
   return {
     sharedWorkoutKind: share.kind,
     sharedProgramName: null,
-    sharedCollectionName: session.standaloneWorkout.collection.name,
+    // A custom workout has no collection. Its name is the user's own workout
+    // data, which a share never carries (SPEC-workout-shares.md), so the post
+    // reads "completed a workout".
+    sharedCollectionName: session.standaloneWorkout.collection?.name ?? null,
     standaloneSessionId: share.sessionId,
   }
 }

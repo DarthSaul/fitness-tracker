@@ -168,37 +168,44 @@ its collection's name the same way a program share snapshots the program's.
   **not yet required** for them, because production's previous deploy creates
   STANDALONE shares without it (expand/contract). Such a share reads as
   `collectionName: null`, and apps fall back to "completed a workout".
-- **Backfill: complete; never re-run it unbounded (2026-12-01).** A
-  STANDALONE share without a name can only have come from a deploy older than
-  collections, when "Strength on the Go" was the only collection. The
-  collections deploy (#163) went live at 2026-12-01 04:15:24 UTC, and from
-  then on the server writes the name on every share. A check after it found
-  no STANDALONE share without a name, so nothing is left to backfill. A share
-  that is null *by design* (a workout outside any collection) must never be
-  labelled, and the session can't tell them apart because it may have been
-  deleted (`ON DELETE SET NULL`). Any re-run is therefore bounded by creation
-  time, not by a join to the session:
-
-  ```sql
-  UPDATE "Post"
-  SET "sharedCollectionName" = 'Strength on the Go'
-  WHERE "sharedWorkoutKind" = 'STANDALONE'
-    AND "sharedCollectionName" IS NULL
-    AND "createdAt" < '2026-12-01 04:15:24';  -- the collections deploy, UTC
-  ```
-
-  The unbounded `UPDATE` in `20261130140000_post_shared_collection_name` is
-  history; don't copy it.
-- **Requiring the name: on hold (2026-12-01).** The deploy is live and the
-  server sets the name on every STANDALONE share, so the STANDALONE branch of
-  `Post_workout_share_check` *could* require
-  `"sharedCollectionName" IS NOT NULL`. It waits
-  for the custom-workout design. The likely shape is that a custom workout is
-  its own share kind, sharing its own name rather than "from <collection>",
-  with its own CHECK branch; then requiring the name here is safe. If custom
-  workouts instead become collection-less standalone workouts, the name must
-  stay optional. Until this is decided, clients keep the `collectionName: null`
-  fallback.
+- **Contract step: dropped** (see the custom-workouts amendment below). A
+  STANDALONE share of a custom workout legitimately has no collection name,
+  and the post can't tell which kind it came from, so the column stays
+  optional.
 - **Rejected alternative:** reusing `sharedProgramName`. It breaks the
   existing CHECK, and released apps would start rendering "completed a workout
   from Strength on the Go" with no app update.
+
+## Amendment: custom workouts (2026-12-01)
+
+Users can now build their own standalone workouts
+(`docs/API_CONTRACT_CUSTOM_WORKOUTS.md`). Sharing a session of one works like
+any standalone share, with one difference: **nothing is named**.
+
+- **Snapshot:** `sharedCollectionName` is `null`, because a custom workout is
+  in no collection. The post reads "<author> completed a workout", the
+  wording standalone shares had before collections.
+- **The workout's own name is never shared.** It is the user's own workout
+  data, written by them, and this spec only lets the program library's and
+  collections' public names leave the server (ADR 001). Showing it would need
+  a further amendment.
+- **Nothing else changes:** still only the author's own `COMPLETED` session,
+  once, text only. Archiving or editing the workout later doesn't touch the
+  post.
+- **Consequence:** the planned contract step that would require
+  `sharedCollectionName` on every STANDALONE share is dropped; the CHECK
+  stays as the collection-name amendment left it.
+- **The collection-name backfill runs once more, then never again.** A custom
+  workout's share and a pre-collections curated share both have
+  `sharedCollectionName` null, and once the session is deleted (the link is
+  set to null) nothing on the post tells them apart. So the backfill's re-run
+  is the last statement of `20261201120000_custom_standalone_workouts`, which
+  is applied before any custom workout can exist and after the collections
+  deploy (which always records the name) is live. Do not run it again: it
+  would label custom-workout shares "Strength on the Go". If a curated share
+  ever does need repairing, bound the `UPDATE` by creation time
+  (`"createdAt" < '2026-12-01 04:15:24'`, the collections deploy in UTC; a
+  null name before then can only be "Strength on the Go"), never by a join to
+  the session, which may be gone. Should a later
+  change need to tell the two apart, add a snapshot column (for example the
+  workout's `origin`) when the share is created, never infer it.

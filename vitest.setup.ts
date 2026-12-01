@@ -19,6 +19,7 @@ import { parseUsername, normalizeUsername, usernameProblem } from './server/util
 import { meSelect, parseBio, parseWeeklyWorkoutGoal, parseWeekStartDay, WEEK_START_DAYS } from './server/utils/profile'
 import { weekBounds, parseTimeZoneParam, completedWorkoutsBetween } from './server/utils/week'
 import { notificationSelect, toNotificationPayload, inboxWhere, notificationKeys } from './server/utils/notifications'
+import { CUSTOM_WORKOUT_LIMITS, usableStandaloneWorkout, standaloneWorkoutDetailInclude, parseCustomWorkoutInput, assertCatalogExercises, customWorkoutGroupsCreate, localDateUtc, lockOwnedWorkoutForChange, lockUsableStandaloneWorkout } from './server/utils/standalone-workouts'
 import { NOTIFICATION_TYPES, formatReminderTime, parseReminderTime, isValidTimeZone, loadNotificationPreferences, parseReminderDay, formatReminderDay } from './server/utils/notification-preferences'
 
 // ── Sentry SDK (imported by server/middleware/auth.ts) ───────────────────────
@@ -97,7 +98,7 @@ vi.stubGlobal('prisma', {
   programDay: { findUnique: vi.fn(), findFirst: vi.fn() },
   userProgram: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
   workoutSession: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
-  scheduledWorkout: { findMany: vi.fn(), deleteMany: vi.fn() },
+  scheduledWorkout: { findMany: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
   exercise: { findUnique: vi.fn(), findMany: vi.fn() },
   exerciseSet: { findUnique: vi.fn() },
   completedSet: { create: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
@@ -118,7 +119,8 @@ vi.stubGlobal('prisma', {
   notificationPreference: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn() },
   feedback: { create: vi.fn(), findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   standaloneCollection: { findMany: vi.fn() },
-  standaloneWorkout: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
+  standaloneWorkout: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), count: vi.fn() },
+  standaloneWorkoutGroup: { deleteMany: vi.fn() },
   standaloneWorkoutSet: { findUnique: vi.fn() },
   standaloneWorkoutSession: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), delete: vi.fn(), count: vi.fn() },
   standaloneCompletedSet: { create: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
@@ -323,3 +325,14 @@ vi.stubGlobal('useNuxtApp', vi.fn())
 // ── Vue globals (used in components/pages without explicit imports) ────────────
 vi.stubGlobal('ref', (val: unknown) => ({ value: val }))
 vi.stubGlobal('computed', (fn: () => unknown) => ({ value: fn() }))
+// Custom standalone workouts: the real visibility rule, parser and builders, so
+// routes are tested against real where clauses and validation.
+vi.stubGlobal('CUSTOM_WORKOUT_LIMITS', CUSTOM_WORKOUT_LIMITS)
+vi.stubGlobal('usableStandaloneWorkout', usableStandaloneWorkout)
+vi.stubGlobal('standaloneWorkoutDetailInclude', standaloneWorkoutDetailInclude)
+vi.stubGlobal('parseCustomWorkoutInput', parseCustomWorkoutInput)
+vi.stubGlobal('assertCatalogExercises', assertCatalogExercises)
+vi.stubGlobal('customWorkoutGroupsCreate', customWorkoutGroupsCreate)
+vi.stubGlobal('localDateUtc', localDateUtc)
+vi.stubGlobal('lockOwnedWorkoutForChange', lockOwnedWorkoutForChange)
+vi.stubGlobal('lockUsableStandaloneWorkout', lockUsableStandaloneWorkout)

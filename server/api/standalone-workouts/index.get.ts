@@ -4,7 +4,7 @@ defineRouteMeta({
   openAPI: {
     tags: ['Standalone Workouts'],
     summary: 'List standalone workouts',
-    description: 'Returns a summary list of the standalone workouts in one collection, ordered by category then order. With no `collection` parameter it returns only "strength-on-the-go", which is what released iOS builds expect. Collections are listed by GET /api/standalone-collections. Optionally filter by category via the `category` query parameter.',
+    description: 'Returns a summary list of the standalone workouts in one collection, ordered by category then order. With no `collection` parameter it returns only "strength-on-the-go", which is what released iOS builds expect. Collections are listed by GET /api/standalone-collections. Optionally filter by category via the `category` query parameter. Curated workouts only: the caller\'s own are listed by GET /api/standalone-workouts/mine.',
     parameters: [
       { name: 'collection', in: 'query', required: false, schema: { type: 'string', default: 'strength-on-the-go' }, description: 'Collection slug. An unknown slug returns an empty list.' },
       { name: 'category', in: 'query', required: false, schema: { type: 'string' }, description: 'Filter to a single category within the collection (e.g. "Upper Push").' },
@@ -30,7 +30,7 @@ function optionalParam(value: unknown, message: string): string | undefined {
 /**
  * Returns a summary list of the standalone workouts in one collection,
  * ordered by category then order. Reference data available to any
- * authenticated user (not user-owned).
+ * authenticated user. Never includes user-owned workouts (see mine.get.ts).
  */
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
@@ -39,7 +39,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     const workouts = await prisma.standaloneWorkout.findMany({
-      where: { collection: { slug: collection }, ...(category ? { category } : {}) },
+      where: { ownerId: null, collection: { slug: collection }, ...(category ? { category } : {}) },
       orderBy: [{ category: 'asc' }, { order: 'asc' }],
       select: {
         id: true,

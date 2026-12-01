@@ -38,7 +38,7 @@ Collections in display order.
 
 | Query | Returns |
 |---|---|
-| none | Only the `strength-on-the-go` collection, **exactly as before** plus `collection` on each row. Released builds call it this way. |
+| none | Only the `strength-on-the-go` collection, **exactly as before** plus `collection` on each row. Released builds call it this way. Never includes custom workouts (`GET /api/standalone-workouts/mine`). |
 | `?collection=<slug>` | That collection's workouts. An unknown slug returns `[]`. |
 | `?category=<name>` | Unchanged; filters within the chosen (or default) collection. |
 
@@ -70,6 +70,10 @@ workout appears:
 
 Use `collection.name` for titles, history labels and breadcrumbs instead of
 the hardcoded "Strength on the Go".
+
+`collection` is `null` for a user's own custom workout, which belongs to no
+collection; use the workout's `name` instead. Those embeds also carry
+`origin` (`CURATED` / `USER`). See `API_CONTRACT_CUSTOM_WORKOUTS.md`.
 
 ## Workout shares
 

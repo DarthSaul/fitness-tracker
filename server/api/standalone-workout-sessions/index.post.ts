@@ -2,7 +2,7 @@ defineRouteMeta({
   openAPI: {
     tags: ['Standalone Workout Sessions'],
     summary: 'Start a standalone workout session',
-    description: 'Starts an on-demand workout session for the given standalone workout. Has no effect on any program progress. At most one in-progress session is allowed per (user, workout).',
+    description: 'Starts an on-demand workout session for the given standalone workout: a curated one, or one of the caller\'s own unarchived custom workouts. Another user\'s workout is 404. Has no effect on any program progress. At most one in-progress session is allowed per (user, workout).',
     responses: {
       201: { description: 'Standalone workout session started' },
       400: { description: 'Missing or invalid standaloneWorkoutId' },
@@ -28,11 +28,9 @@ export default defineEventHandler(async (event) => {
     // Transaction guards against a TOCTOU race between the in-progress check and
     // insert; the partial unique index is the final backstop (P2002 -> 409).
     const session = await prisma.$transaction(async (tx) => {
-      const workout = await tx.standaloneWorkout.findUnique({
-        where: { id: standaloneWorkoutId },
-      })
-
-      if (!workout) {
+      // Locked, so a concurrent edit or delete that archives the workout
+      // finishes first and the start is then 404.
+      if (!(await lockUsableStandaloneWorkout(tx, standaloneWorkoutId, userId))) {
         throw createError({ statusCode: 404, statusMessage: 'Standalone workout not found' })
       }
 
