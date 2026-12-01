@@ -33,5 +33,61 @@
     "source": "movekit",
     "sourceName": "Zottman Curl",
     "purchasedAt": "2026-09-08"
+  },
+  {
+    "slug": "chest-supported-2-arm-db-rows",
+    "exerciseId": "65918c08-a6e2-4c0b-9ca5-82bc66b7c2a2",
+    "source": "movekit",
+    "sourceName": "Chest-Supported Dumbbell Row",
+    "purchasedAt": "2026-12-01"
+  },
+  {
+    "slug": "barbell-bent-over-rows",
+    "exerciseId": "e0fd6700-9f6e-49a4-8811-a99ff8d3fbd8",
+    "source": "movekit",
+    "sourceName": "Barbell Bent Over Row",
+    "purchasedAt": "2026-12-01"
+  },
+  {
+    "slug": "db-concentration-curls",
+    "exerciseId": "cmn2a19no0018rq40igemoaxi",
+    "source": "movekit",
+    "sourceName": "Dumbbell Concentration Curl",
+    "purchasedAt": "2026-12-01"
+  },
+  {
+    "slug": "db-hammer-curls",
+    "exerciseId": "2b0309bc-85ec-4351-92ac-990453624bc7",
+    "source": "movekit",
+    "sourceName": "Dumbbell Hammer Curl",
+    "purchasedAt": "2026-12-01"
+  },
+  {
+    "slug": "1-arm-db-row",
+    "exerciseId": "a9d09100-9485-4163-88aa-50fa474a7f28",
+    "source": "movekit",
+    "sourceName": "Dumbbell Single Arm Row",
+    "purchasedAt": "2026-12-01"
+  },
+  {
+    "slug": "kb-gorilla-rows",
+    "exerciseId": "cmrvhpj2l002v8ooqdhhpsph6",
+    "source": "movekit",
+    "sourceName": "Kettlebell Gorilla Row",
+    "purchasedAt": "2026-12-01"
+  },
+  {
+    "slug": "bicycle-crunch",
+    "exerciseId": "cmrdobs22001wbohc4q9r3qi5",
+    "source": "movekit",
+    "sourceName": "Bicycle Crunches",
+    "purchasedAt": "2026-12-01"
+  },
+  {
+    "slug": "russian-twist",
+    "exerciseId": "cmrdobqsk001tbohc34i73p1a",
+    "source": "movekit",
+    "sourceName": "Bodyweight Russian Twist",
+    "purchasedAt": "2026-12-01"
   }
 ]
