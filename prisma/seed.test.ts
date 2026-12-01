@@ -32,8 +32,8 @@ describe('seed.ts exercise slugs', () => {
     .slice(1)
     .map(block => block.slice(0, block.indexOf('});')))
 
-  test('the three catalog writers are all present', () => {
-    expect(upsertBlocks).toHaveLength(3)
+  test('the four catalog writers are all present (programs, core, catalog-only, standalone)', () => {
+    expect(upsertBlocks).toHaveLength(4)
   })
 
   test('every catalog upsert derives slug from name on create only', () => {

@@ -17,7 +17,7 @@
     "db:local:seed-social": "tsx --env-file=.env.dev scripts/dev/seed-social.ts",
     "db:local:seed-workouts": "tsx --env-file=.env.dev scripts/dev/seed-workouts.ts",
     "db:local:catalog:details": "tsx --env-file=.env.dev scripts/catalog/apply-exercise-details.ts",
-    "db:local:catalog:create-missing": "tsx --env-file=.env.dev scripts/catalog/create-catalog-only-exercises.ts",
+    "db:local:catalog:create-missing": "tsx --env-file=.env.dev scripts/catalog/create-missing-catalog-exercises.ts",
     "db:local:reset": "supabase db reset && supabase seed buckets && pnpm db:local:migrate && pnpm db:local:seed && pnpm db:local:seed-social && pnpm db:local:seed-workouts",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
@@ -29,7 +29,7 @@
     "media:upload": "tsx --env-file=.env scripts/media/upload.ts",
     "media:attach": "tsx --env-file=.env scripts/media/attach.ts",
     "catalog:details": "tsx --env-file=.env scripts/catalog/apply-exercise-details.ts",
-    "catalog:create-missing": "tsx --env-file=.env scripts/catalog/create-catalog-only-exercises.ts"
+    "catalog:create-missing": "tsx --env-file=.env scripts/catalog/create-missing-catalog-exercises.ts"
   },
   "dependencies": {
     "@nuxt/ui": "^4.5.1",

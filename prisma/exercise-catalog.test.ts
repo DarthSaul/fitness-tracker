@@ -4,23 +4,27 @@ import { fileURLToPath } from 'node:url'
 import { resolve, dirname } from 'node:path'
 import { Equipment, MeasuredBy, MovementPattern, MuscleGroup } from '@prisma/client'
 import { slugify } from '../shared/utils/slug'
-import { CATALOG_ONLY_EXERCISES, EXERCISE_DETAILS } from './exercise-catalog'
+import { CATALOG_ONLY_EXERCISES, CORE_EXERCISES, EXERCISE_DETAILS, catalogRowData } from './exercise-catalog'
 
-const seedSource = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'seed.ts'), 'utf-8')
+const here = dirname(fileURLToPath(import.meta.url))
+const seedSource = readFileSync(resolve(here, 'seed.ts'), 'utf-8')
+const createScriptSource = readFileSync(resolve(here, '../scripts/catalog/create-missing-catalog-exercises.ts'), 'utf-8')
 
 /**
  * Every exercise name the seed writes to the catalog: the `ex(...)` program
- * helper, the `wex(...)` standalone helper, the CORE_EXERCISES list, and
- * CATALOG_ONLY_EXERCISES (imported, since it lives in exercise-catalog.ts).
- * seed.ts runs main() on import, so it is parsed rather than imported.
+ * helper, the `wex(...)` standalone helper, and the CORE_EXERCISES and
+ * CATALOG_ONLY_EXERCISES lists (imported from exercise-catalog.ts, counted
+ * only if the seed loops over them). seed.ts runs main() on import, so it is
+ * parsed rather than imported.
  */
 function seededExerciseNames(): Set<string> {
   const names = new Set<string>()
   for (const m of seedSource.matchAll(/\bw?ex\(\s*(['"`])((?:(?!\1).)+)\1/gs)) {
     names.add(m[2]!.trim().replace(/\s+/g, ' '))
   }
-  const core = seedSource.match(/CORE_EXERCISES = \[([\s\S]*?)\]/)
-  for (const m of core![1]!.matchAll(/'([^']+)'/g)) names.add(m[1]!)
+  if (/for \(const name of CORE_EXERCISES\)/.test(seedSource)) {
+    for (const name of CORE_EXERCISES) names.add(name)
+  }
   if (/for \(const name of CATALOG_ONLY_EXERCISES\)/.test(seedSource)) {
     for (const name of CATALOG_ONLY_EXERCISES) names.add(name)
   }
@@ -78,7 +82,6 @@ describe('exercise naming', () => {
     ['Bodyweight V-Up', 'bodyweight-v-up'],
   ])('%s is seeded and slugs to %s', (name, slug) => {
     expect(names).toContain(name)
-    expect(CATALOG_ONLY_EXERCISES).toContain(name)
     expect(slugify(name)).toBe(slug)
   })
 
@@ -88,13 +91,55 @@ describe('exercise naming', () => {
   })
 })
 
-describe('catalog-only exercises', () => {
-  test('the seed creates a row for each one', () => {
+describe('catalog-only and core exercises', () => {
+  test('the seed creates a row for each catalog-only exercise', () => {
     expect(seedSource).toMatch(/for \(const name of CATALOG_ONLY_EXERCISES\) \{\s*await prisma\.exercise\.upsert\(/)
   })
 
-  test('the list has no duplicates', () => {
+  test('the seed converges the core flag to the shared CORE_EXERCISES list', () => {
+    expect(seedSource).toMatch(/for \(const name of CORE_EXERCISES\) \{\s*await prisma\.exercise\.upsert\(/)
+    expect(seedSource).toMatch(/name: \{ notIn: \[\.\.\.CORE_EXERCISES\] \}/)
+    // One source of truth: the seed must not redefine the list.
+    expect(seedSource).not.toMatch(/const CORE_EXERCISES\b/)
+  })
+
+  test('the core list is exactly these exercises', () => {
+    expect([...CORE_EXERCISES]).toEqual([
+      'Plank',
+      'Hanging Leg Raise',
+      'Cable Crunch',
+      'Russian Twist',
+      'Ab Wheel Rollout',
+      'Dead Bug',
+      'Bicycle Crunch',
+      'Mountain Climber',
+      'Bodyweight Reverse Crunch',
+      'Bodyweight Sit-Up',
+      'Bodyweight V-Up',
+    ])
+  })
+
+  test('the lists have no duplicates and do not overlap', () => {
     expect(new Set(CATALOG_ONLY_EXERCISES).size).toBe(CATALOG_ONLY_EXERCISES.length)
+    expect(new Set(CORE_EXERCISES).size).toBe(CORE_EXERCISES.length)
+    expect(CATALOG_ONLY_EXERCISES.filter(n => CORE_EXERCISES.includes(n))).toEqual([])
+  })
+
+  test.each(['Bodyweight Reverse Crunch', 'Bodyweight Sit-Up', 'Bodyweight V-Up'])('%s is created as core', (name) => {
+    expect(CORE_EXERCISES).toContain(name)
+    expect(catalogRowData(name)).toEqual({ name, slug: slugify(name), isCore: true, ...EXERCISE_DETAILS[name] })
+  })
+
+  test.each(['KB Renegade Rows', 'KB Goblet Curls'])('%s is created as a regular exercise', (name) => {
+    expect(CATALOG_ONLY_EXERCISES).toContain(name)
+    expect(CORE_EXERCISES).not.toContain(name)
+    expect(catalogRowData(name)).toEqual({ name, slug: slugify(name), isCore: false, ...EXERCISE_DETAILS[name] })
+  })
+
+  test('catalog:create-missing covers both lists and writes catalogRowData', () => {
+    expect(createScriptSource).toMatch(/\.\.\.CORE_EXERCISES/)
+    expect(createScriptSource).toMatch(/\.\.\.CATALOG_ONLY_EXERCISES/)
+    expect(createScriptSource).toMatch(/prisma\.exercise\.create\(\{\s*data: catalogRowData\(/)
   })
 })
 

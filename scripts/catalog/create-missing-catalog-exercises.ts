@@ -1,17 +1,18 @@
 /**
- * Create the `Exercise` rows for `CATALOG_ONLY_EXERCISES`
- * (`prisma/exercise-catalog.ts`) that an existing database doesn't have yet,
- * with their catalog details and a slug from `slugify`.
+ * Create the `Exercise` rows for `CORE_EXERCISES` and `CATALOG_ONLY_EXERCISES`
+ * (`prisma/exercise-catalog.ts`) that an existing database doesn't have yet.
+ * Each row gets its catalog details, a slug from `slugify`, and
+ * `isCore = true` when it is in the core list (`catalogRowData`).
  *
  * The seed upserts these too, but the seed also writes programs, standalone
- * workouts and the core list. This script only inserts rows: it never
- * updates, renames or deletes an exercise, so an existing row's write-once
- * slug (and the media filed under it) is never touched. Details on existing
- * rows are `pnpm catalog:details`'s job.
+ * workouts and converges the core list. This script only inserts rows: it
+ * never updates, renames or deletes an exercise, so an existing row's
+ * write-once slug (and the media filed under it) and its core flag are never
+ * touched. Details on existing rows are `pnpm catalog:details`'s job.
  *
  * Dry run by default: prints what would be created. Pass `--apply` to write.
- * Idempotent: names that already have a row are reported and skipped. Stops
- * without writing if a new slug is already taken by another exercise.
+ * Idempotent: names that already have a row are skipped. Stops without
+ * writing if a new slug is already taken by another exercise.
  *
  * Usage:
  *   pnpm catalog:create-missing               (hosted DB, dry run)
@@ -19,24 +20,21 @@
  *   pnpm db:local:catalog:create-missing -- --apply
  */
 import { PrismaClient } from '@prisma/client'
-import { slugify } from '../../shared/utils/slug'
-import { CATALOG_ONLY_EXERCISES, EXERCISE_DETAILS } from '../../prisma/exercise-catalog'
+import { CATALOG_ONLY_EXERCISES, CORE_EXERCISES, catalogRowData } from '../../prisma/exercise-catalog'
 
 const prisma = new PrismaClient()
 const apply = process.argv.includes('--apply')
+const names = [...CORE_EXERCISES, ...CATALOG_ONLY_EXERCISES]
 
 async function main(): Promise<void> {
   const existing = await prisma.exercise.findMany({
-    where: { name: { in: [...CATALOG_ONLY_EXERCISES] } },
-    select: { name: true, slug: true },
+    where: { name: { in: names } },
+    select: { name: true },
   })
   const existingNames = new Set(existing.map(e => e.name))
-  const toCreate = CATALOG_ONLY_EXERCISES
-    .filter(name => !existingNames.has(name))
-    .map(name => ({ name, slug: slugify(name) }))
+  const toCreate = names.filter(name => !existingNames.has(name)).map(catalogRowData)
 
-  for (const e of existing) console.log(`  = ${e.name} (exists, slug ${e.slug})`)
-  for (const c of toCreate) console.log(`  + ${c.name} → ${c.slug}`)
+  for (const c of toCreate) console.log(`  + ${c.name} → ${c.slug}${c.isCore ? ' (core)' : ''}`)
   console.log(`${toCreate.length} to create, ${existing.length} already exist`)
 
   const taken = await prisma.exercise.findMany({
@@ -54,9 +52,7 @@ async function main(): Promise<void> {
   }
 
   await prisma.$transaction(
-    toCreate.map(c => prisma.exercise.create({
-      data: { name: c.name, slug: c.slug, ...EXERCISE_DETAILS[c.name]! },
-    })),
+    toCreate.map(c => prisma.exercise.create({ data: catalogRowData(c.name) })),
   )
   console.log(`\nCreated ${toCreate.length} exercises.`)
 }
