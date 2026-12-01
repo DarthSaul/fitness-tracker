@@ -168,10 +168,31 @@ its collection's name the same way a program share snapshots the program's.
   **not yet required** for them, because production's previous deploy creates
   STANDALONE shares without it (expand/contract). Such a share reads as
   `collectionName: null`, and apps fall back to "completed a workout".
+- **Backfill: complete; never re-run it unbounded (2026-12-01).** A
+  STANDALONE share without a name can only have come from a deploy older than
+  collections, when "Strength on the Go" was the only collection. The
+  collections deploy (#163) went live at 2026-12-01 04:15:24 UTC, and from
+  then on the server writes the name on every share. A check after it found
+  no STANDALONE share without a name, so nothing is left to backfill. A share
+  that is null *by design* (a workout outside any collection) must never be
+  labelled, and the session can't tell them apart because it may have been
+  deleted (`ON DELETE SET NULL`). Any re-run is therefore bounded by creation
+  time, not by a join to the session:
+
+  ```sql
+  UPDATE "Post"
+  SET "sharedCollectionName" = 'Strength on the Go'
+  WHERE "sharedWorkoutKind" = 'STANDALONE'
+    AND "sharedCollectionName" IS NULL
+    AND "createdAt" < '2026-12-01 04:15:24';  -- the collections deploy, UTC
+  ```
+
+  The unbounded `UPDATE` in `20261130140000_post_shared_collection_name` is
+  history; don't copy it.
 - **Requiring the name: on hold (2026-12-01).** The deploy is live and the
   server sets the name on every STANDALONE share, so the STANDALONE branch of
   `Post_workout_share_check` *could* require
-  `"sharedCollectionName" IS NOT NULL` (re-run the backfill first). It waits
+  `"sharedCollectionName" IS NOT NULL`. It waits
   for the custom-workout design. The likely shape is that a custom workout is
   its own share kind, sharing its own name rather than "from <collection>",
   with its own CHECK branch; then requiring the name here is safe. If custom
