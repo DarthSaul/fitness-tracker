@@ -1,5 +1,7 @@
 import { PrismaClient, ExerciseGroupType } from '@prisma/client';
 import { slugify } from '../shared/utils/slug';
+import { exerciseDetails } from './exercise-catalog';
+import { STRENGTH_ON_THE_GO_SLUG } from '../shared/utils/standalone-collections';
 
 const prisma = new PrismaClient();
 
@@ -103,7 +105,7 @@ const brickHouseWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'1-Arm DB Row',
+							'DB 1-Arm Row',
 							s(10),
 							s(5),
 							s(5),
@@ -124,7 +126,7 @@ const brickHouseWeeks: WeekInput[] = [
 						ex('Dips or Bench Dips', ...r(10, 5)),
 					]),
 					ss([
-						ex('Chest Supported 2-Arm DB Rows', ...r(25, 3)),
+						ex('DB Chest Supported 2-Arm Rows', ...r(25, 3)),
 						ex('Barbell Shrugs', ...r(10, 3)),
 					]),
 				],
@@ -218,7 +220,7 @@ const brickHouseWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'Alt. DB Curls',
+							'DB Alternating Curls',
 							s(10),
 							s(10),
 							s(10),
@@ -248,7 +250,7 @@ const brickHouseWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'Chest Supported 2-Arm DB Rows',
+							'DB Chest Supported 2-Arm Rows',
 							s(10),
 							s(5),
 							s(5),
@@ -333,12 +335,12 @@ const brickHouseWeeks: WeekInput[] = [
 				warmUp: '3 rounds: BW Split Squats x5 each leg / Empty Bar Front Squats x5',
 				exerciseGroups: [
 					ss([
-						ex('Rear Foot Elevated DB Split Squat', ...r(5, 4)),
+						ex('DB Rear Foot Elevated Split Squat', ...r(5, 4)),
 						ex('Barbell RDLs', ...r(10, 4)),
 					]),
 					solo(
 						ex(
-							'Chest Supported 2-Arm DB Rows',
+							'DB Chest Supported 2-Arm Rows',
 							s(10),
 							s(5),
 							s(5),
@@ -383,7 +385,7 @@ const brickHouseWeeks: WeekInput[] = [
 								s(3),
 								s(3),
 							),
-							ex('1-Arm DB Row', ...r(5, 3)),
+							ex('DB 1-Arm Row', ...r(5, 3)),
 						],
 						150,
 					),
@@ -480,7 +482,7 @@ const brickHouseWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'Chest Supported 2-Arm DB Rows',
+							'DB Chest Supported 2-Arm Rows',
 							s(5, 'Heavy AF'),
 							s(5),
 							s(5),
@@ -532,7 +534,7 @@ const brickHouseWeeks: WeekInput[] = [
 						[
 							ex('DB Pullover', ...r(5, 3)),
 							ex(
-								'Chest Supported 2-Arm DB Rows',
+								'DB Chest Supported 2-Arm Rows',
 								...r(25, 3),
 							),
 						],
@@ -604,7 +606,7 @@ const brickHouseWeeks: WeekInput[] = [
 					),
 					ss([
 						ex('Dips or Bench Dips', ...r(10, 3)),
-						ex('Alt. DB Curls', ...r(5, 3)),
+						ex('DB Alternating Curls', ...r(5, 3)),
 					]),
 				],
 			},
@@ -667,7 +669,7 @@ const brickHouseWeeks: WeekInput[] = [
 					),
 					ss([
 						ex(
-							'Chest Supported 2-Arm DB Rows',
+							'DB Chest Supported 2-Arm Rows',
 							...r(10, 3),
 						),
 						ex('DB Rear Laterals', ...r(20, 3)),
@@ -684,7 +686,7 @@ const brickHouseWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'Alt. DB Curls',
+							'DB Alternating Curls',
 							s(5),
 							s(5),
 							s(5),
@@ -761,7 +763,7 @@ const brickHouseWeeks: WeekInput[] = [
 						],
 						150,
 					),
-					solo(ex('1-Arm DB Row', ...r(5, 4))),
+					solo(ex('DB 1-Arm Row', ...r(5, 4))),
 					solo(
 						ex(
 							'Barbell Standing Overhead Press',
@@ -841,7 +843,7 @@ const brickHouseWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'1-Arm DB Row',
+							'DB 1-Arm Row',
 							s(10),
 							s(5),
 							s(5),
@@ -932,7 +934,7 @@ const brickHouseWeeks: WeekInput[] = [
 					),
 					ss([
 						ex(
-							'Chest Supported 2-Arm DB Rows',
+							'DB Chest Supported 2-Arm Rows',
 							...r(10, 3),
 						),
 						ex('DB Rear Laterals', ...r(20, 3)),
@@ -974,7 +976,7 @@ const brickHouseWeeks: WeekInput[] = [
 						),
 						180,
 					),
-					solo(ex('1-Arm DB Row', ...r(5, 4))),
+					solo(ex('DB 1-Arm Row', ...r(5, 4))),
 					solo(
 						ex(
 							'Barbell Standing Overhead Press',
@@ -1032,7 +1034,7 @@ const armFarmWeeks: WeekInput[] = [
 								se(15, '60% of Bench 1RM'),
 							),
 							ex(
-								'Alt. DB Curls',
+								'DB Alternating Curls',
 								s(5),
 								s(5),
 								s(5),
@@ -1108,7 +1110,7 @@ const armFarmWeeks: WeekInput[] = [
 					// 2. 1-Arm DB Row
 					solo(
 						ex(
-							'1-Arm DB Row',
+							'DB 1-Arm Row',
 							s(5),
 							s(5),
 							s(8),
@@ -1228,7 +1230,7 @@ const armFarmWeeks: WeekInput[] = [
 					ss([
 						ex('Close Grip Bench', ...r(10, 4)),
 						ex(
-							'Alt. DB Curls',
+							'DB Alternating Curls',
 							s(5, 'Each arm'),
 							s(5),
 							s(5),
@@ -1261,7 +1263,7 @@ const armFarmWeeks: WeekInput[] = [
 					// 2. Chest Supported 2 Arm DB Rows
 					solo(
 						ex(
-							'Chest Supported 2-Arm DB Rows',
+							'DB Chest Supported 2-Arm Rows',
 							s(5),
 							s(5),
 							s(10),
@@ -1300,7 +1302,7 @@ const armFarmWeeks: WeekInput[] = [
 							...r(25, 3),
 						),
 						ex(
-							'Alt. DB Curls',
+							'DB Alternating Curls',
 							s(10, 'Each arm'),
 							s(10),
 							s(10),
@@ -1463,7 +1465,7 @@ const armFarmWeeks: WeekInput[] = [
 								se(2, '90% of Bench 1RM'),
 							),
 							ex(
-								'Alt. DB Curls',
+								'DB Alternating Curls',
 								s(5),
 								s(5),
 								s(5),
@@ -1537,7 +1539,7 @@ const armFarmWeeks: WeekInput[] = [
 					// 1. a. 1-Arm DB Rows + b. Straight Bar Curls
 					ss(
 						[
-							ex('1-Arm DB Row', ...r(5, 4)),
+							ex('DB 1-Arm Row', ...r(5, 4)),
 							ex(
 								'Straight Bar Curls',
 								s(5),
@@ -1575,7 +1577,7 @@ const armFarmWeeks: WeekInput[] = [
 					// 4. Alt. DB Curls
 					solo(
 						ex(
-							'Alt. DB Curls',
+							'DB Alternating Curls',
 							s(5, 'Each arm'),
 							s(8),
 							s(10),
@@ -1621,7 +1623,7 @@ const armFarmWeeks: WeekInput[] = [
 								se(10, '70% of Bench 1RM'),
 							),
 							ex(
-								'Alt. DB Curls',
+								'DB Alternating Curls',
 								s(5),
 								s(5),
 								s(5),
@@ -1716,7 +1718,7 @@ const armFarmWeeks: WeekInput[] = [
 						[
 							ex('Barbell Goodmornings', ...r(10, 3)),
 							ex(
-								'Chest Supported 2-Arm DB Rows',
+								'DB Chest Supported 2-Arm Rows',
 								...r(20, 3),
 							),
 						],
@@ -1830,7 +1832,7 @@ const armFarmWeeks: WeekInput[] = [
 								),
 							),
 							ex(
-								'Alt. DB Curls',
+								'DB Alternating Curls',
 								s(5),
 								s(5),
 								s(5),
@@ -1840,13 +1842,13 @@ const armFarmWeeks: WeekInput[] = [
 						150,
 					),
 					// 2. 1-Arm DB Rows
-					solo(ex('1-Arm DB Row', ...r(5, 4)), 150),
+					solo(ex('DB 1-Arm Row', ...r(5, 4)), 150),
 					// 3. a. DB RDLs + b. Chest Supported 2-Arm DB Rows
 					ss(
 						[
 							ex('DB RDLs', ...r(10, 3)),
 							ex(
-								'Chest Supported 2-Arm DB Rows',
+								'DB Chest Supported 2-Arm Rows',
 								...r(20, 3),
 							),
 						],
@@ -1996,7 +1998,7 @@ const armFarmWeeks: WeekInput[] = [
 					// 3. a. Alt. DB Curl + b. DB Concentration Curl
 					ss(
 						[
-							ex('Alt. DB Curls', ...r(10, 3)),
+							ex('DB Alternating Curls', ...r(10, 3)),
 							ex(
 								'DB Concentration Curls',
 								...r(10, 3),
@@ -2116,7 +2118,7 @@ const armFarmWeeks: WeekInput[] = [
 					ss(
 						[
 							ex(
-								'Chest Supported 2-Arm DB Rows',
+								'DB Chest Supported 2-Arm Rows',
 								...r(5, 4),
 							),
 							ex('DB Rear Laterals', ...r(25, 4)),
@@ -2192,7 +2194,7 @@ const armFarm2Weeks: WeekInput[] = [
 					// FARM STRONG 2: Low Angle DB Incline + BB Curls
 					ss(
 						[
-							ex('Low Angle DB Incline', ...r(8, 3)),
+							ex('DB Low Angle Incline Press', ...r(8, 3)),
 							ex('Barbell Curls', ...r(15, 3)),
 						],
 						120,
@@ -2283,7 +2285,7 @@ const armFarm2Weeks: WeekInput[] = [
 								'Bench Press',
 								...pct(8, [67, 70, 70, 70], 'Bench 1RM'),
 							),
-							ex('Alt. DB Curls', ...r(5, 4)),
+							ex('DB Alternating Curls', ...r(5, 4)),
 						],
 						180,
 					),
@@ -2343,14 +2345,14 @@ const armFarm2Weeks: WeekInput[] = [
 					ss(
 						[
 							ex('DB Pullover', ...r(7, 4)),
-							ex('Reverse Grip Barbell Bent Over Rows', ...r(15, 4)),
+							ex('Barbell Reverse Grip Bent Over Rows', ...r(15, 4)),
 						],
 						120,
 					),
 					// FARM FLEX: 1-Arm DB Rows + Close Grip Pushups
 					ss(
 						[
-							ex('1-Arm DB Row', ...r(5, 4)),
+							ex('DB 1-Arm Row', ...r(5, 4)),
 							ex('Close Grip Pushups', ...r(10, 4)),
 						],
 						120,
@@ -2390,7 +2392,7 @@ const armFarm2Weeks: WeekInput[] = [
 					),
 					ss(
 						[
-							ex('Low Angle DB Incline', ...r(6, 4)),
+							ex('DB Low Angle Incline Press', ...r(6, 4)),
 							ex('Barbell Curls', ...r(12, 4)),
 						],
 						120,
@@ -2472,7 +2474,7 @@ const armFarm2Weeks: WeekInput[] = [
 					ss(
 						[
 							ex('Bench Press', se(8, '70% of Bench 1RM'), s(8), s(8), s(8), s(8)),
-							ex('Alt. DB Curls', ...r(6, 5)),
+							ex('DB Alternating Curls', ...r(6, 5)),
 						],
 						180,
 					),
@@ -2528,13 +2530,13 @@ const armFarm2Weeks: WeekInput[] = [
 					ss(
 						[
 							ex('DB Pullover', ...r(8, 4)),
-							ex('Reverse Grip Barbell Bent Over Rows', ...r(16, 4)),
+							ex('Barbell Reverse Grip Bent Over Rows', ...r(16, 4)),
 						],
 						120,
 					),
 					ss(
 						[
-							ex('1-Arm DB Row', ...r(6, 4)),
+							ex('DB 1-Arm Row', ...r(6, 4)),
 							ex('Close Grip Pushups', ...r(12, 4)),
 						],
 						120,
@@ -2573,7 +2575,7 @@ const armFarm2Weeks: WeekInput[] = [
 					),
 					ss(
 						[
-							ex('Low Angle DB Incline', ...r(5, 3)),
+							ex('DB Low Angle Incline Press', ...r(5, 3)),
 							ex('Barbell Curls', ...r(8, 3)),
 						],
 						120,
@@ -2657,7 +2659,7 @@ const armFarm2Weeks: WeekInput[] = [
 								'Bench Press',
 								...pct(6, [72, 75, 75, 75, 75], 'Bench 1RM'),
 							),
-							ex('Alt. DB Curls', ...r(7, 5)),
+							ex('DB Alternating Curls', ...r(7, 5)),
 						],
 						180,
 					),
@@ -2713,13 +2715,13 @@ const armFarm2Weeks: WeekInput[] = [
 					ss(
 						[
 							ex('DB Pullover', ...r(5, 4)),
-							ex('Reverse Grip Barbell Bent Over Rows', ...r(10, 4)),
+							ex('Barbell Reverse Grip Bent Over Rows', ...r(10, 4)),
 						],
 						120,
 					),
 					ss(
 						[
-							ex('1-Arm DB Row', ...r(7, 4)),
+							ex('DB 1-Arm Row', ...r(7, 4)),
 							ex('Close Grip Pushups', ...r(15, 4)),
 						],
 						120,
@@ -2761,7 +2763,7 @@ const armFarm2Weeks: WeekInput[] = [
 					),
 					ss(
 						[
-							ex('Low Angle DB Incline', ...r(5, 4)),
+							ex('DB Low Angle Incline Press', ...r(5, 4)),
 							ex('Barbell Curls', ...r(8, 4)),
 						],
 						120,
@@ -2846,7 +2848,7 @@ const armFarm2Weeks: WeekInput[] = [
 								'Bench Press',
 								...pct(4, [75, 80, 80, 80, 80], 'Bench 1RM'),
 							),
-							ex('Alt. DB Curls', ...r(8, 5)),
+							ex('DB Alternating Curls', ...r(8, 5)),
 						],
 						180,
 					),
@@ -2902,13 +2904,13 @@ const armFarm2Weeks: WeekInput[] = [
 					ss(
 						[
 							ex('DB Pullover', ...r(5, 4)),
-							ex('Reverse Grip Barbell Bent Over Rows', ...r(8, 4)),
+							ex('Barbell Reverse Grip Bent Over Rows', ...r(8, 4)),
 						],
 						120,
 					),
 					ss(
 						[
-							ex('1-Arm DB Row', ...r(8, 4)),
+							ex('DB 1-Arm Row', ...r(8, 4)),
 							ex('Close Grip Pushups', ...r(16, 4)),
 						],
 						120,
@@ -2958,7 +2960,7 @@ const drJackedWeeks: WeekInput[] = [
 					// 2. a. Chest Supported 2-Arm DB Rows + b. DB Pullover
 					ss(
 						[
-							ex('Chest Supported 2-Arm DB Rows', ...r(20, 4)),
+							ex('DB Chest Supported 2-Arm Rows', ...r(20, 4)),
 							ex('DB Pullover', ...r(5, 4)),
 						],
 						120,
@@ -3071,12 +3073,12 @@ const drJackedWeeks: WeekInput[] = [
 					ss(
 						[
 							ex('Chin Up', s(3, 'Weighted'), s(3), s(3)),
-							ex('Reverse Grip Barbell Bent Over Rows', ...r(10, 3)),
+							ex('Barbell Reverse Grip Bent Over Rows', ...r(10, 3)),
 						],
 						120,
 					),
 					// 3. Heavy Alt. DB Curls
-					solo(ex('Alt. DB Curls', ...r(5, 4)), 120),
+					solo(ex('DB Alternating Curls', ...r(5, 4)), 120),
 					// Cardio
 					ss([
 						ex('DB Hammer Curls', s(25), s(25)),
@@ -3234,7 +3236,7 @@ const drJackedWeeks: WeekInput[] = [
 						120,
 					),
 					// 3. 1-Arm DB Row (Heavy)
-					solo(ex('1-Arm DB Row', ...r(5, 3)), 120),
+					solo(ex('DB 1-Arm Row', ...r(5, 3)), 120),
 					// 4. Barbell 21s
 					solo(ex('Barbell 21s', ...r(21, 3)), 120),
 					// Cardio
@@ -3377,7 +3379,7 @@ const drJackedWeeks: WeekInput[] = [
 						[
 							ex('Chin Up', s(3, 'Weighted'), s(3), s(3), s(3), s(3)),
 							ex('DB Pullover', ...r(5, 5)),
-							ex('1-Arm DB Row', s(5, 'Each arm'), s(5), s(5), s(5), s(5)),
+							ex('DB 1-Arm Row', s(5, 'Each arm'), s(5), s(5), s(5), s(5)),
 						],
 						150,
 					),
@@ -3465,7 +3467,7 @@ const drJackedWeeks: WeekInput[] = [
 					// 2. Chest Supported 2-Arm DB Rows
 					solo(
 						ex(
-							'Chest Supported 2-Arm DB Rows',
+							'DB Chest Supported 2-Arm Rows',
 							s(5), s(5), s(5), s(5),
 							s(10), s(10), s(10),
 							s(20), s(20),
@@ -3475,7 +3477,7 @@ const drJackedWeeks: WeekInput[] = [
 					// 3. Barbell 21s
 					solo(ex('Barbell 21s', ...r(21, 4)), 120),
 					// 4. Heavy Alt DB Curls
-					solo(ex('Alt. DB Curls', ...r(5, 4)), 120),
+					solo(ex('DB Alternating Curls', ...r(5, 4)), 120),
 					// Cardio
 					solo(ex('DB Hammer Curls', ...r(20, 3))),
 				],
@@ -3580,7 +3582,7 @@ const drJackedWeeks: WeekInput[] = [
 				exerciseGroups: [
 					// 1. 1-Arm DB Rows
 					solo(
-						ex('1-Arm DB Row', s(5), s(5), s(5), s(10), s(10)),
+						ex('DB 1-Arm Row', s(5), s(5), s(5), s(10), s(10)),
 						120,
 					),
 					// 2. DB Pullovers
@@ -3778,7 +3780,7 @@ const meatWagonWeeks: WeekInput[] = [
 						180,
 					),
 					// 2. 1-Arm DB Row
-					solo(ex('1-Arm DB Row', ...r(5, 3)), 120),
+					solo(ex('DB 1-Arm Row', ...r(5, 3)), 120),
 					// 3. Chin Up (slow & strict, weighted)
 					solo(
 						ex('Chin Up', s(3, 'Slow & strict, weighted if possible'), s(3), s(3), s(3)),
@@ -3788,7 +3790,7 @@ const meatWagonWeeks: WeekInput[] = [
 					solo(ex('Weighted Hyperextensions', ...r(5, 3)), 120),
 					// Cardio: Alt. DB Curls + BB Shrugs
 					ss([
-						ex('Alt. DB Curls', s(5), s(5), s(10), s(10)),
+						ex('DB Alternating Curls', s(5), s(5), s(10), s(10)),
 						ex('Barbell Shrugs', ...r(10, 4)),
 					]),
 				],
@@ -3865,9 +3867,9 @@ const meatWagonWeeks: WeekInput[] = [
 					// 2. DB Pullovers
 					solo(ex('DB Pullover', ...r(5, 5)), 120),
 					// 3. Reverse Grip BB Bent Rows
-					solo(ex('Reverse Grip Barbell Bent Over Rows', ...r(5, 4)), 120),
+					solo(ex('Barbell Reverse Grip Bent Over Rows', ...r(5, 4)), 120),
 					// 4. Chest Supported 2-Arm DB Rows
-					solo(ex('Chest Supported 2-Arm DB Rows', ...r(20, 3)), 120),
+					solo(ex('DB Chest Supported 2-Arm Rows', ...r(20, 3)), 120),
 					// Cardio: BB Curls + DB Rear Laterals + BB Shrugs
 					ss([
 						ex('Barbell Curls', ...r(10, 3)),
@@ -3960,7 +3962,7 @@ const meatWagonWeeks: WeekInput[] = [
 						ex('Pull Up', s(3, 'Slow & strict, weighted if possible'), s(3), s(3), s(3)),
 						120,
 					),
-					solo(ex('1-Arm DB Row', ...r(5, 3)), 120),
+					solo(ex('DB 1-Arm Row', ...r(5, 3)), 120),
 					solo(ex('Weighted Hyperextensions', ...r(6, 3)), 120),
 					// Cardio: Barbell 21s + DB Shrugs
 					ss([
@@ -4033,9 +4035,9 @@ const meatWagonWeeks: WeekInput[] = [
 						),
 						180,
 					),
-					solo(ex('Reverse Grip Barbell Bent Over Rows', ...r(5, 4)), 120),
+					solo(ex('Barbell Reverse Grip Bent Over Rows', ...r(5, 4)), 120),
 					solo(ex('DB Pullover', ...r(5, 4)), 120),
-					solo(ex('Chest Supported 2-Arm DB Rows', ...r(25, 3)), 120),
+					solo(ex('DB Chest Supported 2-Arm Rows', ...r(25, 3)), 120),
 					// Cardio: DB Hammer Curls + DB Front Raises + BB Shrugs
 					ss([
 						ex('DB Hammer Curls', ...r(20, 3)),
@@ -4124,7 +4126,7 @@ const meatWagonWeeks: WeekInput[] = [
 						],
 						180,
 					),
-					solo(ex('1-Arm DB Row', ...r(5, 4)), 120),
+					solo(ex('DB 1-Arm Row', ...r(5, 4)), 120),
 					solo(
 						ex('Chin Up', s(3, 'Slow & strict, add weight if possible'), s(3), s(3), s(3)),
 						120,
@@ -4132,7 +4134,7 @@ const meatWagonWeeks: WeekInput[] = [
 					solo(ex('Weighted Hyperextensions', ...r(7, 3)), 120),
 					// Cardio: Alt. DB Curls + BB Shrugs
 					ss([
-						ex('Alt. DB Curls', s(5), s(5), s(10), s(10)),
+						ex('DB Alternating Curls', s(5), s(5), s(10), s(10)),
 						ex('Barbell Shrugs', ...r(10, 4)),
 					]),
 				],
@@ -4200,10 +4202,10 @@ const meatWagonWeeks: WeekInput[] = [
 						),
 						180,
 					),
-					solo(ex('Reverse Grip Barbell Bent Over Rows', ...r(5, 4)), 120),
+					solo(ex('Barbell Reverse Grip Bent Over Rows', ...r(5, 4)), 120),
 					solo(ex('DB Pullover', ...r(5, 4)), 120),
 					solo(
-						ex('Chest Supported 2-Arm DB Rows', s(10), s(10), s(5), s(5)),
+						ex('DB Chest Supported 2-Arm Rows', s(10), s(10), s(5), s(5)),
 						120,
 					),
 					// Cardio (split into sequential groups per PDF a/b/c structure)
@@ -4296,7 +4298,7 @@ const meatWagonWeeks: WeekInput[] = [
 						ex('Pull Up', s(3, 'Weighted if possible'), s(3), s(3), s(3)),
 						120,
 					),
-					solo(ex('1-Arm DB Row', ...r(5, 3)), 120),
+					solo(ex('DB 1-Arm Row', ...r(5, 3)), 120),
 					solo(ex('Weighted Hyperextensions', ...r(8, 3)), 120),
 					// Cardio: Barbell 21s + DB Shrugs
 					ss([
@@ -4360,14 +4362,14 @@ const meatWagonWeeks: WeekInput[] = [
 					solo(ex('DB Pullover', ...r(5, 3)), 120),
 					solo(
 						ex(
-							'Reverse Grip Barbell Bent Over Rows',
+							'Barbell Reverse Grip Bent Over Rows',
 							s(5), s(5), s(10), s(10), s(6),
 						),
 						120,
 					),
 					solo(
 						ex(
-							'Chest Supported 2-Arm DB Rows',
+							'DB Chest Supported 2-Arm Rows',
 							s(5), s(5), s(10), s(10), s(20), s(20),
 						),
 						120,
@@ -4472,7 +4474,7 @@ const poolSeason2Weeks: WeekInput[] = [
 					solo(ex('Barbell Shrugs', s(10), s(10), s(10), s(10)), 90),
 					ss(
 						[
-							ex('Alt. DB Curls', s(5), s(5), s(5), s(5)),
+							ex('DB Alternating Curls', s(5), s(5), s(5), s(5)),
 							ex('Barbell Reverse Curls', s(20), s(20), s(20)),
 						],
 						90,
@@ -4503,7 +4505,7 @@ const poolSeason2Weeks: WeekInput[] = [
 					),
 					ss(
 						[
-							ex('Chest Supported 2-Arm DB Rows', ...r(20, 3)),
+							ex('DB Chest Supported 2-Arm Rows', ...r(20, 3)),
 							ex('Band Pull Aparts', ...r(20, 3)),
 							ex('DB RDLs', ...r(5, 3)),
 						],
@@ -4542,8 +4544,8 @@ const poolSeason2Weeks: WeekInput[] = [
 					),
 					ss(
 						[
-							ex('Seated DB Shoulder Press', ...r(10, 4)),
-							ex('1-Arm DB Row', ...r(8, 4)),
+							ex('DB Seated Overhead Press', ...r(10, 4)),
+							ex('DB 1-Arm Row', ...r(8, 4)),
 						],
 						120,
 					),
@@ -4680,7 +4682,7 @@ const poolSeason2Weeks: WeekInput[] = [
 					),
 					ss(
 						[
-							ex('Chest Supported 2-Arm DB Rows', ...r(20, 4)),
+							ex('DB Chest Supported 2-Arm Rows', ...r(20, 4)),
 							ex('Band Pull Aparts', s(26), s(20), s(20), s(20)),
 						],
 						90,
@@ -4721,7 +4723,7 @@ const poolSeason2Weeks: WeekInput[] = [
 								se(11, '60% of Bench 1RM'),
 							),
 							ex(
-								'Reverse Grip Barbell Bent Over Rows',
+								'Barbell Reverse Grip Bent Over Rows',
 								...r(15, 5),
 							),
 						],
@@ -4729,8 +4731,8 @@ const poolSeason2Weeks: WeekInput[] = [
 					),
 					ss(
 						[
-							ex('Seated DB Shoulder Press', ...r(12, 4)),
-							ex('1-Arm DB Row', ...r(8, 4)),
+							ex('DB Seated Overhead Press', ...r(12, 4)),
+							ex('DB 1-Arm Row', ...r(8, 4)),
 						],
 						120,
 					),
@@ -4825,7 +4827,7 @@ const poolSeason2Weeks: WeekInput[] = [
 						],
 						150,
 					),
-					solo(ex('1-Arm DB Row', ...r(5, 4)), 90),
+					solo(ex('DB 1-Arm Row', ...r(5, 4)), 90),
 					solo(ex('Barbell Shrugs', s(10), s(10), s(10), s(10)), 90),
 					ss(
 						[
@@ -4896,7 +4898,7 @@ const poolSeason2Weeks: WeekInput[] = [
 					),
 					ss(
 						[
-							ex('Seated DB Shoulder Press', ...r(8, 4)),
+							ex('DB Seated Overhead Press', ...r(8, 4)),
 							ex('Chin Up', ...r(4, 4)),
 						],
 						120,
@@ -5000,7 +5002,7 @@ const poolSeason2Weeks: WeekInput[] = [
 						],
 						150,
 					),
-					solo(ex('1-Arm DB Row', ...r(6, 5)), 90),
+					solo(ex('DB 1-Arm Row', ...r(6, 5)), 90),
 					solo(ex('DB Shrugs', s(20), s(20), s(20), s(20)), 90),
 					ss(
 						[
@@ -5072,13 +5074,13 @@ const poolSeason2Weeks: WeekInput[] = [
 								se(9, '65% of Bench 1RM'),
 								se(9, '70% of Bench 1RM'),
 							),
-							ex('Reverse Grip Barbell Bent Over Rows', ...r(12, 5)),
+							ex('Barbell Reverse Grip Bent Over Rows', ...r(12, 5)),
 						],
 						180,
 					),
 					ss(
 						[
-							ex('Seated DB Shoulder Press', ...r(10, 4)),
+							ex('DB Seated Overhead Press', ...r(10, 4)),
 							ex('Chin Up', ...r(5, 4)),
 						],
 						120,
@@ -5146,7 +5148,7 @@ const poolSeasonWeeks: WeekInput[] = [
 						120,
 					),
 					solo(
-						ex('1-Arm DB Row', s(5), s(5), s(5), s(5), s(10)),
+						ex('DB 1-Arm Row', s(5), s(5), s(5), s(5), s(10)),
 						120,
 					),
 					ss(
@@ -5218,7 +5220,7 @@ const poolSeasonWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'Chest Supported 2-Arm DB Rows',
+							'DB Chest Supported 2-Arm Rows',
 							s(10), s(10), s(5), s(5), s(5), s(20),
 						),
 						120,
@@ -5374,7 +5376,7 @@ const poolSeasonWeeks: WeekInput[] = [
 					solo(ex('Pull Up', ...r(3, 4)), 120),
 					ss(
 						[
-							ex('Chest Supported 2-Arm DB Rows', s(10), s(10), s(20)),
+							ex('DB Chest Supported 2-Arm Rows', s(10), s(10), s(20)),
 							ex('Barbell Curls', s(10), s(10), s(20)),
 						],
 						120,
@@ -5407,7 +5409,7 @@ const poolSeasonWeeks: WeekInput[] = [
 						150,
 					),
 					solo(
-						ex('1-Arm DB Row', s(5), s(5), s(5), s(5), s(10), s(10)),
+						ex('DB 1-Arm Row', s(5), s(5), s(5), s(5), s(10), s(10)),
 						120,
 					),
 					solo(ex('Barbell 21s', ...r(21, 4)), 90),
@@ -5425,7 +5427,7 @@ const poolSeasonWeeks: WeekInput[] = [
 					ss(
 						[
 							ex('DB Incline Press', ...r(10, 4)),
-							ex('Chest Supported 2-Arm DB Rows', ...r(10, 4)),
+							ex('DB Chest Supported 2-Arm Rows', ...r(10, 4)),
 						],
 						150,
 					),
@@ -5439,7 +5441,7 @@ const poolSeasonWeeks: WeekInput[] = [
 					ss(
 						[
 							ex('Close Grip Bench', s(10), s(10), s(15), s(20)),
-							ex('Alt. DB Curls', s(5), s(5), s(5), s(10)),
+							ex('DB Alternating Curls', s(5), s(5), s(5), s(10)),
 						],
 						90,
 					),
@@ -5486,7 +5488,7 @@ const poolSeasonWeeks: WeekInput[] = [
 						),
 						180,
 					),
-					solo(ex('1-Arm DB Row', ...r(5, 4)), 120),
+					solo(ex('DB 1-Arm Row', ...r(5, 4)), 120),
 					solo(
 						ex(
 							'Cable or Band Pushdowns',
@@ -5521,7 +5523,7 @@ const poolSeasonWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'Chest Supported 2-Arm DB Rows',
+							'DB Chest Supported 2-Arm Rows',
 							s(5), s(5), s(5), s(10), s(10), s(10), s(20),
 						),
 						120,
@@ -5581,7 +5583,7 @@ const poolSeasonWeeks: WeekInput[] = [
 					ss(
 						[
 							ex('Barbell Standing Overhead Press', s(5), s(5), s(5), s(10)),
-							ex('1-Arm DB Row', s(5), s(5), s(5), s(10)),
+							ex('DB 1-Arm Row', s(5), s(5), s(5), s(10)),
 						],
 						120,
 					),
@@ -5673,7 +5675,7 @@ const poolSeasonWeeks: WeekInput[] = [
 						),
 						120,
 					),
-					solo(ex('Alt. DB Curls', ...r(5, 5)), 90),
+					solo(ex('DB Alternating Curls', ...r(5, 5)), 90),
 					solo(ex('DB Hammer Curls', ...r(25, 4)), 90),
 				],
 			},
@@ -5699,7 +5701,7 @@ const poolSeasonWeeks: WeekInput[] = [
 						),
 						150,
 					),
-					solo(ex('1-Arm DB Row', ...r(5, 3)), 120),
+					solo(ex('DB 1-Arm Row', ...r(5, 3)), 120),
 					solo(ex('Barbell Curls', ...r(10, 3)), 90),
 					solo(ex('Barbell RDLs', ...r(5, 3)), 120),
 					solo(ex('DB Rear Laterals', ...r(25, 3)), 90),
@@ -5715,8 +5717,8 @@ const poolSeasonWeeks: WeekInput[] = [
 					ss(
 						[
 							ex('Bench Press', ...r(10, 5)),
-							ex('Alt. DB Curls', ...r(10, 5)),
-							ex('Chest Supported 2-Arm DB Rows', ...r(10, 5)),
+							ex('DB Alternating Curls', ...r(10, 5)),
+							ex('DB Chest Supported 2-Arm Rows', ...r(10, 5)),
 							ex('DB Hammer Curls', ...r(10, 5)),
 							ex('Close Grip Pushups', ...r(10, 5)),
 							ex('Dips or Bench Dips', ...r(10, 5)),
@@ -5812,11 +5814,11 @@ const oakTreeWeeks: WeekInput[] = [
 						],
 						165,
 					),
-					solo(ex('Chest Supported 2-Arm DB Rows', ...r(15, 3)), 165),
+					solo(ex('DB Chest Supported 2-Arm Rows', ...r(15, 3)), 165),
 					// cardio finisher
 					ss([
 						ex(
-							'Alt. DB Curls',
+							'DB Alternating Curls',
 							s(5, 'heavy'),
 							s(5, 'heavy'),
 							s(5, 'heavy'),
@@ -5875,7 +5877,7 @@ const oakTreeWeeks: WeekInput[] = [
 						),
 						165,
 					),
-					solo(ex('1-Arm DB Row', ...r(5, 4)), 165),
+					solo(ex('DB 1-Arm Row', ...r(5, 4)), 165),
 					solo(
 						ex('Snatch Grip Deadlift', ...pct(3, [45, 45, 45], 'Deadlift 1RM')),
 						165,
@@ -5883,7 +5885,7 @@ const oakTreeWeeks: WeekInput[] = [
 					// cardio finisher
 					ss([
 						ex('Cable or Band Face Pulls', ...r(15, 3)),
-						ex('Wide Grip Barbell Curls', ...r(15, 3)),
+						ex('Barbell Wide Grip Curls', ...r(15, 3)),
 					]),
 				],
 			},
@@ -5950,7 +5952,7 @@ const oakTreeWeeks: WeekInput[] = [
 					ss(
 						[
 							ex('Bodyweight Inverted Rows', ...r(10, 3)),
-							ex('Chest Supported 2-Arm DB Rows', ...r(10, 3)),
+							ex('DB Chest Supported 2-Arm Rows', ...r(10, 3)),
 						],
 						135,
 					),
@@ -6082,7 +6084,7 @@ const oakTreeWeeks: WeekInput[] = [
 					),
 					ss(
 						[
-							ex('Chest Supported 2-Arm DB Rows', ...r(10, 3)),
+							ex('DB Chest Supported 2-Arm Rows', ...r(10, 3)),
 							ex('DB RDLs', ...r(10, 3)),
 						],
 						135,
@@ -6241,7 +6243,7 @@ const oakTreeWeeks: WeekInput[] = [
 					ss(
 						[
 							ex('Back Squat', ...pct(5, [50, 55, 60], 'Back Squat 1RM')),
-							ex('1-Arm DB Row', ...r(5, 3)),
+							ex('DB 1-Arm Row', ...r(5, 3)),
 						],
 						135,
 					),
@@ -6257,8 +6259,8 @@ const oakTreeWeeks: WeekInput[] = [
 						],
 						135,
 					),
-					solo(ex('Reverse Grip Barbell Bent Over Rows', ...r(10, 3)), 135),
-					solo(ex('Alt. DB Curls', s(5), s(5), s(10), s(10)), 135),
+					solo(ex('Barbell Reverse Grip Bent Over Rows', ...r(10, 3)), 135),
+					solo(ex('DB Alternating Curls', s(5), s(5), s(10), s(10)), 135),
 					// cardio finisher
 					ss([
 						ex('DB Rear Laterals', ...r(15, 2)),
@@ -6327,7 +6329,7 @@ const oakTreeWeeks: WeekInput[] = [
 						],
 						165,
 					),
-					solo(ex('1-Arm DB Row', s(5), s(5), s(10)), 165),
+					solo(ex('DB 1-Arm Row', s(5), s(5), s(10)), 165),
 					solo(
 						ex(
 							'Barbell 21s',
@@ -6408,7 +6410,7 @@ const oakTreeWeeks: WeekInput[] = [
 					),
 					ss(
 						[
-							ex('Chest Supported 2-Arm DB Rows', ...r(10, 3)),
+							ex('DB Chest Supported 2-Arm Rows', ...r(10, 3)),
 							ex('DB Rear Laterals', ...r(20, 3)),
 						],
 						120,
@@ -6491,7 +6493,7 @@ const oakTreeWeeks: WeekInput[] = [
 						],
 						135,
 					),
-					solo(ex('1-Arm DB Row', s(5), s(5), s(10), s(15)), 135),
+					solo(ex('DB 1-Arm Row', s(5), s(5), s(10), s(15)), 135),
 					solo(
 						ex(
 							'Barbell 21s',
@@ -6597,8 +6599,8 @@ const ptotWeeks: WeekInput[] = [
 					),
 					// Extra Growth
 					ss([
-						ex('Low Angle DB Incline', ...r(10, 3)),
-						ex('Chest Supported 2-Arm DB Rows', ...r(20, 3)),
+						ex('DB Low Angle Incline Press', ...r(10, 3)),
+						ex('DB Chest Supported 2-Arm Rows', ...r(20, 3)),
 					]),
 					// Cardio circuit (x4)
 					ss([
@@ -6633,7 +6635,7 @@ const ptotWeeks: WeekInput[] = [
 						),
 						165,
 					),
-					solo(ex('Reverse Grip Barbell Bent Over Rows', ...r(10, 5)), 165),
+					solo(ex('Barbell Reverse Grip Bent Over Rows', ...r(10, 5)), 165),
 					// Extra Growth
 					ss([
 						ex('Barbell Front Raises', ...r(10, 4)),
@@ -6747,9 +6749,9 @@ const ptotWeeks: WeekInput[] = [
 						165,
 					),
 					ss([
-						ex('Low Angle DB Incline', ...r(8, 4)),
+						ex('DB Low Angle Incline Press', ...r(8, 4)),
 						ex(
-							'Chest Supported 2-Arm DB Rows',
+							'DB Chest Supported 2-Arm Rows',
 							...Array.from({ length: 4 }, () => s(5, 'heavy')),
 						),
 					]),
@@ -6784,7 +6786,7 @@ const ptotWeeks: WeekInput[] = [
 						),
 						165,
 					),
-					solo(ex('Reverse Grip Barbell Bent Over Rows', ...r(5, 5)), 165),
+					solo(ex('Barbell Reverse Grip Bent Over Rows', ...r(5, 5)), 165),
 					ss([
 						ex('Barbell Front Raises', ...r(12, 4)),
 						ex('Barbell Reverse Curls', ...r(22, 4)),
@@ -6893,8 +6895,8 @@ const ptotWeeks: WeekInput[] = [
 						165,
 					),
 					ss([
-						ex('Low Angle DB Incline', ...r(12, 3)),
-						ex('Chest Supported 2-Arm DB Rows', ...r(25, 3)),
+						ex('DB Low Angle Incline Press', ...r(12, 3)),
+						ex('DB Chest Supported 2-Arm Rows', ...r(25, 3)),
 					]),
 					ss([
 						ex(
@@ -6927,7 +6929,7 @@ const ptotWeeks: WeekInput[] = [
 						),
 						165,
 					),
-					solo(ex('Reverse Grip Barbell Bent Over Rows', ...r(10, 5)), 165),
+					solo(ex('Barbell Reverse Grip Bent Over Rows', ...r(10, 5)), 165),
 					ss([
 						ex('Barbell Front Raises', ...r(15, 4)),
 						ex('Barbell Reverse Curls', ...r(25, 4)),
@@ -7037,8 +7039,8 @@ const ptotWeeks: WeekInput[] = [
 						165,
 					),
 					ss([
-						ex('Low Angle DB Incline', ...r(15, 3)),
-						ex('Chest Supported 2-Arm DB Rows', ...r(30, 3)),
+						ex('DB Low Angle Incline Press', ...r(15, 3)),
+						ex('DB Chest Supported 2-Arm Rows', ...r(30, 3)),
 					]),
 					ss([
 						ex(
@@ -7072,7 +7074,7 @@ const ptotWeeks: WeekInput[] = [
 						),
 						165,
 					),
-					solo(ex('Reverse Grip Barbell Bent Over Rows', ...r(5, 5)), 165),
+					solo(ex('Barbell Reverse Grip Bent Over Rows', ...r(5, 5)), 165),
 					ss([
 						ex('Barbell Front Raises', ...r(20, 3)),
 						ex('Barbell Reverse Curls', ...r(30, 3)),
@@ -7182,7 +7184,7 @@ const fothWeeks: WeekInput[] = [
 						],
 						120,
 					),
-					solo(ex('1-Arm DB Row', ...r(8, 4)), 120),
+					solo(ex('DB 1-Arm Row', ...r(8, 4)), 120),
 					solo(ex('Barbell Curls', s(10), s(10), s(10), s(10), s(25)), 90),
 					solo(
 						ex(
@@ -7241,7 +7243,7 @@ const fothWeeks: WeekInput[] = [
 					ss(
 						[
 							ex('Pull Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
-							ex('Chest Supported 2-Arm DB Rows', ...r(10, 4)),
+							ex('DB Chest Supported 2-Arm Rows', ...r(10, 4)),
 						],
 						180,
 					),
@@ -7250,7 +7252,7 @@ const fothWeeks: WeekInput[] = [
 						180,
 					),
 					solo(
-						ex('Alt. DB Curls', ...Array.from({ length: 5 }, () => s(5, 'heavy'))),
+						ex('DB Alternating Curls', ...Array.from({ length: 5 }, () => s(5, 'heavy'))),
 						90,
 					),
 					solo(
@@ -7401,7 +7403,7 @@ const fothWeeks: WeekInput[] = [
 						180,
 					),
 					solo(
-						ex('Alt. DB Curls', ...Array.from({ length: 4 }, () => s(5, 'heavy'))),
+						ex('DB Alternating Curls', ...Array.from({ length: 4 }, () => s(5, 'heavy'))),
 						120,
 					),
 					solo(ex('Barbell Curls', ...r(5, 3)), 120),
@@ -7465,7 +7467,7 @@ const fothWeeks: WeekInput[] = [
 						150,
 					),
 					solo(
-						ex('Reverse Grip Barbell Bent Over Rows', s(10), s(10), s(10), s(20)),
+						ex('Barbell Reverse Grip Bent Over Rows', s(10), s(10), s(10), s(20)),
 						150,
 					),
 					solo(
@@ -7477,13 +7479,13 @@ const fothWeeks: WeekInput[] = [
 					),
 					ss(
 						[
-							ex('Alt. DB Curls', ...r(10, 3)),
+							ex('DB Alternating Curls', ...r(10, 3)),
 							ex('DB Concentration Curls', ...r(10, 3)),
 						],
 						120,
 					),
 					// cardio (new exercise)
-					solo(ex('Reverse Grip DB Curls', ...r(20, 4))),
+					solo(ex('DB Reverse Grip Curls', ...r(20, 4))),
 				],
 			},
 			// Week 3, Day 3 (Thursday)
@@ -7542,7 +7544,7 @@ const fothWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'Chest Supported 2-Arm DB Rows',
+							'DB Chest Supported 2-Arm Rows',
 							s(10),
 							s(10),
 							s(10),
@@ -7600,7 +7602,7 @@ const fothWeeks: WeekInput[] = [
 						],
 						150,
 					),
-					solo(ex('1-Arm DB Row', ...r(5, 4)), 150),
+					solo(ex('DB 1-Arm Row', ...r(5, 4)), 150),
 					solo(ex('DB Hammer Curls', ...r(20, 4)), 120),
 					solo(
 						ex(
@@ -7661,7 +7663,7 @@ const fothWeeks: WeekInput[] = [
 					),
 					solo(ex('Barbell Bent Over Rows', ...r(10, 4)), 150),
 					solo(
-						ex('Alt. DB Curls', ...Array.from({ length: 5 }, () => s(5, 'heavy'))),
+						ex('DB Alternating Curls', ...Array.from({ length: 5 }, () => s(5, 'heavy'))),
 						150,
 					),
 					solo(ex('Barbell Reverse Curls', ...r(20, 4)), 150),
@@ -7698,7 +7700,7 @@ const squatoberWeeks: WeekInput[] = [
 						ex('Back Squat', ...pct(3, [65, 65, 65, 65, 65], 'Back Squat 1RM')),
 						165,
 					),
-					solo(ex('1-Arm DB Row', ...r(5, 4)), 165),
+					solo(ex('DB 1-Arm Row', ...r(5, 4)), 165),
 					solo(ex('Barbell Standing Overhead Press', ...r(8, 4)), 165),
 					solo(
 						ex('Barbell Curls', ...Array.from({ length: 4 }, () => s(5, 'heavy'))),
@@ -7745,7 +7747,7 @@ const squatoberWeeks: WeekInput[] = [
 					solo(ex('Barbell Bent Over Rows', ...r(10, 4)), 180),
 					solo(ex('DB Incline Press', ...r(5, 4)), 180),
 					solo(
-						ex('Alt. DB Curls', ...Array.from({ length: 4 }, () => s(5, 'heavy'))),
+						ex('DB Alternating Curls', ...Array.from({ length: 4 }, () => s(5, 'heavy'))),
 						180,
 					),
 					// cardio
@@ -7771,7 +7773,7 @@ const squatoberWeeks: WeekInput[] = [
 						ex('Back Squat', ...pct(5, [70, 70, 70, 70, 70], 'Back Squat 1RM')),
 						180,
 					),
-					solo(ex('1-Arm DB Row', ...r(8, 4)), 180),
+					solo(ex('DB 1-Arm Row', ...r(8, 4)), 180),
 					solo(
 						ex('Bench Press', ...pct(3, [80, 80, 80, 80, 80, 80], 'Bench 1RM')),
 						180,
@@ -7833,7 +7835,7 @@ const squatoberWeeks: WeekInput[] = [
 						ex('Bench Press', ...pct(10, [62.5, 62.5, 62.5, 62.5], 'Bench 1RM')),
 						180,
 					),
-					solo(ex('1-Arm DB Row', ...r(5, 3)), 180),
+					solo(ex('DB 1-Arm Row', ...r(5, 3)), 180),
 					solo(
 						ex(
 							'Barbell 21s',
@@ -7883,10 +7885,10 @@ const squatoberWeeks: WeekInput[] = [
 						ex('Back Squat', ...pct(10, [52.5, 52.5, 52.5], 'Back Squat 1RM')),
 						180,
 					),
-					solo(ex('1-Arm DB Row', ...r(5, 4)), 180),
+					solo(ex('DB 1-Arm Row', ...r(5, 4)), 180),
 					solo(ex('DB Incline Press', ...r(5, 4)), 180),
 					solo(
-						ex('Alt. DB Curls', ...Array.from({ length: 4 }, () => s(5, 'heavy'))),
+						ex('DB Alternating Curls', ...Array.from({ length: 4 }, () => s(5, 'heavy'))),
 						180,
 					),
 					// cardio
@@ -7957,7 +7959,7 @@ const squatoberWeeks: WeekInput[] = [
 						165,
 					),
 					solo(ex('DB Incline Press', ...r(10, 4)), 165),
-					solo(ex('1-Arm DB Row', ...r(5, 4)), 165),
+					solo(ex('DB 1-Arm Row', ...r(5, 4)), 165),
 					// cardio
 					solo(ex('Cable or Band Pushdowns', ...r(25, 4))),
 				],
@@ -8331,7 +8333,7 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		groups: [
 			wsolo(wex('Chin Up', ...wr(5, 4, `3–5 reps. ${CHIN_TEMPO}`)), 120),
 			wss([
-				wex('Chest Supported 2-Arm DB Rows', ws(5), ws(5), ws(10), ws(10), ws(15), ws(15)),
+				wex('DB Chest Supported 2-Arm Rows', ws(5), ws(5), ws(10), ws(10), ws(15), ws(15)),
 				wex('DB Shrugs', ...wr(20, 6)),
 			], 75),
 			wsolo(wex('DB Zottman Curls', ...wr(10, 5, 'Google the exercise')), 75),
@@ -8343,7 +8345,7 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		order: 2,
 		groups: [
 			wsolo(wex('Pull Up', ...wr(5, 4, `3–5 reps. ${CHIN_TEMPO}`)), 120),
-			wsolo(wex('1-Arm DB Row', ...wr(8, 5, 'Each arm')), 90),
+			wsolo(wex('DB 1-Arm Row', ...wr(8, 5, 'Each arm')), 90),
 			wsolo(wex('Barbell Curls', ...wr(5, 5, 'Heavy')), 120),
 			cardio(wex('DB Concentration Curls', ...wr(15, 4)), 90),
 		],
@@ -8357,7 +8359,7 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 				wex('Barbell Bent Over Rows', ...wr(5, 4)),
 			], 120),
 			wsolo(wex('Chin Up', ...wr(2, 10, `${CHIN_TEMPO}`)), 60),
-			wsolo(wex('Alt. DB Curls', ...wr(5, 4, 'Heavy, alternating')), 90),
+			wsolo(wex('DB Alternating Curls', ...wr(5, 4, 'Heavy, alternating')), 90),
 			cardio(wex('DB Hammer Curls', ...wr(25, 4, 'Two-arm')), 90),
 		],
 	},
@@ -8389,7 +8391,7 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 			wsolo(wex('Deadlift', ...wpct(4, [67, 75, 78, 80], 'Deadlift 1RM')), 120),
 			wss([
 				wex('Bench Press', ...wpct(10, [55, 60, 62], 'Bench 1RM')),
-				wex('1-Arm DB Row', ...wr(5, 4)),
+				wex('DB 1-Arm Row', ...wr(5, 4)),
 			], 150),
 			wss([
 				wex('DB Laterals', ...wr(10, 3)),
@@ -8404,7 +8406,7 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		order: 3,
 		groups: [
 			wss([
-				wex('Rear Foot Elevated DB Split Squat', ...wr(5, 4)),
+				wex('DB Rear Foot Elevated Split Squat', ...wr(5, 4)),
 				wex('DB Incline Press', ...wr(10, 4)),
 			], 120),
 			wss([
@@ -8413,7 +8415,7 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 			], 120),
 			wss([
 				wex('Cable or Band Pushdowns', ...wr(20, 4)),
-				wex('Alt. DB Curls', ...wr(5, 4, 'Each arm, heavy')),
+				wex('DB Alternating Curls', ...wr(5, 4, 'Each arm, heavy')),
 			], 90),
 			cardio(wex('KB Swings', ...wr(15, 5)), 60),
 		],
@@ -8429,10 +8431,10 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 				wex('KB Reverse Lunges', ...wr(5, 4)),
 			], 120),
 			wss([
-				wex('Single Arm KB Overhead Press', ...wr(5, 3, 'Each arm')),
+				wex('KB Single Arm Overhead Press', ...wr(5, 3, 'Each arm')),
 				wex('KB Gorilla Rows', ...wr(5, 3, 'Google the exercise')),
 			], 120),
-			wsolo(wex('Single Arm KB Waiter Carry', ...wcarry(3, '20 yds each arm')), 60),
+			wsolo(wex('KB Single Arm Waiter Carry', ...wcarry(3, '20 yds each arm')), 60),
 			cardio(wex('KB Swings', ...wr(10, 10)), 60),
 		],
 	},
@@ -8440,12 +8442,12 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		category: 'KB Only',
 		order: 2,
 		groups: [
-			wsolo(wex('Front Foot Elevated Single Arm KB Split Squat', ...wr(5, 5, 'Elevate front foot 3–5 inches')), 90),
+			wsolo(wex('KB Front Foot Elevated Single Arm Split Squat', ...wr(5, 5, 'Elevate front foot 3–5 inches')), 90),
 			wss([
 				wex('KB Single Leg RDL', ...wr(5, 4)),
 				wex('KB Single Arm Row', ...wr(5, 4)),
 			], 120),
-			wsolo(wex('Double KB Waiter Carry', ws(null, { notes: '20 yds. Google the exercise' }), ...wcarry(3, '20 yds')), 90),
+			wsolo(wex('KB Double Waiter Carry', ws(null, { notes: '20 yds. Google the exercise' }), ...wcarry(3, '20 yds')), 90),
 			cardio(wex('KB Swings', ...wr(8, 8)), 60),
 		],
 	},
@@ -8455,11 +8457,11 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		groups: [
 			wsolo(wex('KB Rear Foot Elevated Split Squat', ...wr(5, 4, 'Single arm, front rack position')), 90),
 			wss([
-				wex('Single Arm KB Overhead Press', ...wr(5, 4)),
+				wex('KB Single Arm Overhead Press', ...wr(5, 4)),
 				wex('KB Gorilla Rows', ...wr(5, 4)),
 				wex('KB Swings', ...wr(10, 4)),
 			], 120),
-			wsolo(wex('Single Arm KB Suitcase Carry', ...wcarry(3, '20 yds each arm')), 60),
+			wsolo(wex('KB Single Arm Suitcase Carry', ...wcarry(3, '20 yds each arm')), 60),
 			cardio(wex('KB Swings', ...wr(15, 6)), 75),
 		],
 	},
@@ -8487,7 +8489,7 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		groups: [
 			wss([
 				wex('EZ Bar or Straight Bar Skullcrushers', ...wr(20, 4)),
-				wex('Alt. DB Curls', ...wr(5, 4, 'Heavy')),
+				wex('DB Alternating Curls', ...wr(5, 4, 'Heavy')),
 			], 120),
 			wss([
 				wex('Barbell 21s', ...wr(21, 3, 'Google the exercises')),
@@ -8594,7 +8596,7 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		groups: [
 			wsolo(wex('Back Squat', ...wpr(8, 8, '60% of Back Squat 1RM')), 120),
 			wsolo(wex('Front Squat', ...wpr(5, 4, '50–55% of Back Squat 1RM', '% taken from Back Squat max')), 120),
-			wsolo(wex('Rear Foot Elevated DB Split Squat', ...wr(10, 3, '10 each leg')), 120),
+			wsolo(wex('DB Rear Foot Elevated Split Squat', ...wr(10, 3, '10 each leg')), 120),
 			cardio(wex('Bodyweight Walking Lunges', ...wr(20, 3, '10 each leg')), 120),
 		],
 	},
@@ -8605,12 +8607,12 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		order: 1,
 		groups: [
 			wss([
-				wex('Rear Foot Elevated DB Split Squat', ...wr(5, 4)),
+				wex('DB Rear Foot Elevated Split Squat', ...wr(5, 4)),
 				wex('DB Incline Press', ...wr(10, 4)),
 			], 120),
 			wss([
 				wex('DB Arnold Press', ...wr(10, 4, 'Seated')),
-				wex('1-Arm DB Row', ...wr(5, 4)),
+				wex('DB 1-Arm Row', ...wr(5, 4)),
 			], 90),
 			wss([
 				wex('DB Zottman Curls', ...wr(10, 4)),
@@ -8627,7 +8629,7 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		order: 2,
 		groups: [
 			wsolo(wex('DB Incline Press', ...wr(8, 4)), 120),
-			wsolo(wex('Chest Supported 2-Arm DB Rows', ...wr(10, 10)), 60),
+			wsolo(wex('DB Chest Supported 2-Arm Rows', ...wr(10, 10)), 60),
 			wss([
 				wex('DB Reverse Lunge', ...wr(5, 4)),
 				wex('DB RDLs', ...wr(10, 4)),
@@ -8644,8 +8646,8 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 				wex('DB Pullover', ...wr(5, 5)),
 			], 75),
 			wsolo(wex('DB Incline Press', ...wr(10, 10)), 75),
-			wsolo(wex('1-Arm DB Row', ...wr(5, 4)), 90),
-			cardio(wex('Alt. DB Curls', ...wr(5, 5, 'Heavy, alternating')), 75),
+			wsolo(wex('DB 1-Arm Row', ...wr(5, 4)), 90),
+			cardio(wex('DB Alternating Curls', ...wr(5, 5, 'Heavy, alternating')), 75),
 		],
 	},
 ];
@@ -8665,30 +8667,47 @@ function collectStandaloneExerciseNames(
 	return names;
 }
 
+/** The "Strength on the Go" collection's details; its slug is the shared constant. */
+const STRENGTH_ON_THE_GO = {
+	name: 'Strength on the Go',
+	description: 'Single-session workouts you can pick up any day, no program needed.',
+	order: 1,
+};
+
 /**
  * Seed the standalone "on the go" workouts. Upserts any new exercise names into
- * the shared catalog, then creates each workout (skipping any that already
- * exist by category + order, to preserve user sessions).
+ * the shared catalog and the collection, then creates each workout (skipping
+ * any that already exist by collection + category + order, to preserve user
+ * sessions).
  */
 async function seedStandaloneWorkouts(): Promise<void> {
 	const exerciseNames = collectStandaloneExerciseNames(standaloneWorkouts);
 	for (const name of exerciseNames) {
 		await prisma.exercise.upsert({
 			where: { name },
-			update: {},
-			create: { name, slug: slugify(name) },
+			update: { ...exerciseDetails(name) },
+			create: { name, slug: slugify(name), ...exerciseDetails(name) },
 		});
 	}
 	console.log(
 		`  Upserted ${exerciseNames.size} exercise names for standalone workouts`,
 	);
 
+	// Every workout below belongs to "Strength on the Go". The migration that
+	// introduced collections created this row; the seed owns its copy.
+	const collection = await prisma.standaloneCollection.upsert({
+		where: { slug: STRENGTH_ON_THE_GO_SLUG },
+		update: STRENGTH_ON_THE_GO,
+		create: { slug: STRENGTH_ON_THE_GO_SLUG, ...STRENGTH_ON_THE_GO },
+	});
+
 	let created = 0;
 	let skipped = 0;
 	for (const workout of standaloneWorkouts) {
 		const existing = await prisma.standaloneWorkout.findUnique({
 			where: {
-				category_order: {
+				collectionId_category_order: {
+					collectionId: collection.id,
 					category: workout.category,
 					order: workout.order,
 				},
@@ -8701,6 +8720,7 @@ async function seedStandaloneWorkouts(): Promise<void> {
 
 		await prisma.standaloneWorkout.create({
 			data: {
+				collectionId: collection.id,
 				category: workout.category,
 				order: workout.order,
 				groups: {
@@ -8772,8 +8792,8 @@ async function main(): Promise<void> {
 	for (const name of exerciseNames) {
 		await prisma.exercise.upsert({
 			where: { name },
-			update: { ...(EXERCISE_MEDIA[name] ?? {}) },
-			create: { name, slug: slugify(name), ...(EXERCISE_MEDIA[name] ?? {}) },
+			update: { ...exerciseDetails(name), ...(EXERCISE_MEDIA[name] ?? {}) },
+			create: { name, slug: slugify(name), ...exerciseDetails(name), ...(EXERCISE_MEDIA[name] ?? {}) },
 		});
 	}
 	console.log(`Upserted ${exerciseNames.size} exercises\n`);
@@ -8794,8 +8814,8 @@ async function main(): Promise<void> {
 	for (const name of CORE_EXERCISES) {
 		await prisma.exercise.upsert({
 			where: { name },
-			update: { isCore: true, ...(EXERCISE_MEDIA[name] ?? {}) },
-			create: { name, isCore: true, slug: slugify(name), ...(EXERCISE_MEDIA[name] ?? {}) },
+			update: { isCore: true, ...exerciseDetails(name), ...(EXERCISE_MEDIA[name] ?? {}) },
+			create: { name, isCore: true, slug: slugify(name), ...exerciseDetails(name), ...(EXERCISE_MEDIA[name] ?? {}) },
 		});
 	}
 	// Converge: exercises flagged core by earlier seed versions but no longer in

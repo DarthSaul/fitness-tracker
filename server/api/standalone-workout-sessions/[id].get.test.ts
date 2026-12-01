@@ -97,6 +97,7 @@ describe('GET /api/standalone-workout-sessions/:id', () => {
         completedSets: true,
         standaloneWorkout: {
           include: {
+            collection: { select: { slug: true, name: true } },
             groups: {
               orderBy: { order: 'asc' },
               include: {

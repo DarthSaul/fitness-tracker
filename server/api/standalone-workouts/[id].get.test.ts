@@ -29,6 +29,7 @@ const mockWorkout = {
   name: 'Push Day',
   description: 'Chest, shoulders, triceps',
   createdAt: new Date(),
+  collection: { slug: 'strength-on-the-go', name: 'Strength on the Go' },
   groups: [
     {
       id: 'swg001',
@@ -57,7 +58,7 @@ describe('GET /api/standalone-workouts/:id', () => {
     })
   })
 
-  test('returns full workout detail when found', async () => {
+  test('returns full workout detail, with its collection, when found', async () => {
     mockFindUnique.mockResolvedValueOnce(mockWorkout)
 
     const event = makeEvent('sw001')
@@ -67,6 +68,7 @@ describe('GET /api/standalone-workouts/:id', () => {
     expect(mockFindUnique).toHaveBeenCalledWith({
       where: { id: 'sw001' },
       include: {
+        collection: { select: { slug: true, name: true } },
         groups: {
           orderBy: { order: 'asc' },
           include: {

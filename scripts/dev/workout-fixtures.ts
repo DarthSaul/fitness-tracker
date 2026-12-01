@@ -10,8 +10,8 @@ const ONE_REP_MAX: Record<string, number> = {
 
 /** Week-1 working weight, in lb, for accessories with no % target. */
 const BASE_WEIGHT: Record<string, number> = {
-  '1-Arm DB Row': 70,
-  'Alt. DB Curls': 30,
+  'DB 1-Arm Row': 70,
+  'DB Alternating Curls': 30,
   'Barbell 21s': 55,
   'Barbell Bent Over Rows': 135,
   'Barbell Curls': 65,
@@ -19,7 +19,7 @@ const BASE_WEIGHT: Record<string, number> = {
   'Barbell Shrugs': 185,
   'Barbell Standing Overhead Press': 95,
   'Cable or Band Pushdowns': 50,
-  'Chest Supported 2-Arm DB Rows': 45,
+  'DB Chest Supported 2-Arm Rows': 45,
   'DB Goblet Squats': 60,
   'DB Hammer Curls': 30,
   'DB Incline Press': 55,
@@ -30,7 +30,7 @@ const BASE_WEIGHT: Record<string, number> = {
   'DB Shrugs': 70,
   'DB Upright Rows': 25,
   'EZ Bar or Straight Bar Skullcrushers': 65,
-  'Rear Foot Elevated DB Split Squat': 40,
+  'DB Rear Foot Elevated Split Squat': 40,
 }
 
 /** Logged with no weight, as the app does for bodyweight work. */

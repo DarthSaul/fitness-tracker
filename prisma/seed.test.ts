@@ -8,8 +8,9 @@ const seedSource = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)),
 const FORBIDDEN_PATTERNS: { label: string; pattern: RegExp }[] = [
   { label: 'BB prefix (use "Barbell" instead)', pattern: /'BB\s/g },
   { label: 'Chin Up (Weighted) (use "Chin Up" instead)', pattern: /Chin Up \(Weighted\)/g },
-  { label: '2-Arm Chest Supported DB Rows (use "Chest Supported 2-Arm DB Rows" instead)', pattern: /'2-Arm Chest Supported DB Rows'/g },
+  { label: '2-Arm Chest Supported DB Rows (use "DB Chest Supported 2-Arm Rows" instead)', pattern: /'2-Arm Chest Supported DB Rows'/g },
   { label: 'Band or Cable Pushdowns (use "Cable or Band Pushdowns" instead)', pattern: /Band or Cable Pushdowns/g },
+  { label: 'Seated DB Shoulder Press (merged into "DB Seated Overhead Press")', pattern: /Seated DB Shoulder Press/g },
 ]
 
 describe('seed.ts exercise name conventions', () => {
@@ -50,5 +51,22 @@ describe('seed.ts exercise slugs', () => {
 
   test('slugify is imported from the shared helper', () => {
     expect(seedSource).toMatch(/import \{ slugify \} from '\.\.\/shared\/utils\/slug'/)
+  })
+})
+
+describe('seed.ts standalone collections', () => {
+  test('upserts the Strength on the Go collection by its shared slug constant', () => {
+    expect(seedSource).toMatch(/import \{ STRENGTH_ON_THE_GO_SLUG \} from '\.\.\/shared\/utils\/standalone-collections'/)
+    expect(seedSource).toMatch(/prisma\.standaloneCollection\.upsert\(\{\s*where: \{ slug: STRENGTH_ON_THE_GO_SLUG \}/)
+  })
+
+  test('keys standalone workouts on (collectionId, category, order), never the dropped (category, order)', () => {
+    expect(seedSource).toMatch(/collectionId_category_order: \{\s*collectionId: collection\.id,/)
+    expect(seedSource).not.toMatch(/\bcategory_order\b/)
+  })
+
+  test('files every new standalone workout under the collection', () => {
+    const createBlock = seedSource.slice(seedSource.indexOf('prisma.standaloneWorkout.create('))
+    expect(createBlock.slice(0, 200)).toMatch(/collectionId: collection\.id/)
   })
 })

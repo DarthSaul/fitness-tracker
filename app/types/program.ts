@@ -60,11 +60,18 @@ export interface ProgramDayDetail {
   exerciseGroups: ExerciseGroupDetail[]
 }
 
-/** Minimal exercise summary returned by GET /api/exercises. */
+/** Exercise summary returned by GET /api/exercises, with its catalog details. */
 export interface ExerciseSummary {
   id: string
   name: string
   description: string | null
+  /** Primary muscles, most-targeted first (Prisma `MuscleGroup`). */
+  muscleFocus: string[]
+  /** Every implement named or needed (Prisma `Equipment`). */
+  equipment: string[]
+  /** Prisma `MovementPattern`; null only for a row the catalog hasn't reached. */
+  movementPattern: string | null
+  measuredBy: 'REPS' | 'TIME' | 'DISTANCE'
 }
 
 /**

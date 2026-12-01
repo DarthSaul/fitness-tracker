@@ -19,7 +19,7 @@ const me = { id: 'ca', name: 'Ada', avatarUrl: null, profileVisibility: 'PRIVATE
 const createdAt = new Date('2026-09-30T12:00:00.000Z')
 const row = (overrides = {}) => ({
   id: 'p1', authorId: 'ca', body: 'Leg day', createdAt, editedAt: null, author: me, photos: [],
-  sharedWorkoutKind: null, sharedProgramName: null, ...overrides,
+  sharedWorkoutKind: null, sharedProgramName: null, sharedCollectionName: null, ...overrides,
 })
 
 function makeEvent(): Event {
@@ -179,19 +179,24 @@ describe('POST /api/posts', () => {
         select: { id: true },
       })
       expect(event.node.res.statusCode).toBe(201)
-      expect(result.workout).toEqual({ programName: 'Arm Farm 2' })
+      expect(result.workout).toEqual({ programName: 'Arm Farm 2', collectionName: null })
     })
 
-    test('an own COMPLETED standalone session → kind STANDALONE, no program name', async () => {
+    test('an own COMPLETED standalone session → kind STANDALONE, snapshots the collection name, no program name', async () => {
       mockReadBody.mockResolvedValueOnce({ body: 'Quick one', standaloneSessionId: 'x1' })
-      mockFindStandalone.mockResolvedValueOnce({ userId: 'ca', status: 'COMPLETED' })
+      mockFindStandalone.mockResolvedValueOnce({ userId: 'ca', status: 'COMPLETED', standaloneWorkout: { collection: { name: 'Strength on the Go' } } })
+      mockFindUnique.mockResolvedValueOnce(row({ body: 'Quick one', sharedWorkoutKind: 'STANDALONE', sharedCollectionName: 'Strength on the Go' }))
 
-      await call(makeEvent())
+      const result = await call(makeEvent())
 
-      expect(mockFindStandalone).toHaveBeenCalledWith({ where: { id: 'x1' }, select: { userId: true, status: true } })
-      expect(mockCreate.mock.calls[0]![0].data).toEqual({
-        authorId: 'ca', body: 'Quick one', sharedWorkoutKind: 'STANDALONE', sharedProgramName: null, standaloneSessionId: 'x1',
+      expect(mockFindStandalone).toHaveBeenCalledWith({
+        where: { id: 'x1' },
+        select: { userId: true, status: true, standaloneWorkout: { select: { collection: { select: { name: true } } } } },
       })
+      expect(mockCreate.mock.calls[0]![0].data).toEqual({
+        authorId: 'ca', body: 'Quick one', sharedWorkoutKind: 'STANDALONE', sharedProgramName: null, sharedCollectionName: 'Strength on the Go', standaloneSessionId: 'x1',
+      })
+      expect(result.workout).toEqual({ programName: null, collectionName: 'Strength on the Go' })
     })
 
     test('a share can carry photos too', async () => {

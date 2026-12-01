@@ -147,3 +147,30 @@ That adds **no queries**: no session or program is read when posts are read.
       Reading posts makes no extra queries.
 - [ ] `PATCH` can empty a share's text, and still can't empty a plain text post.
 - [ ] Deleting the account removes the posts through the existing cascade.
+
+## Amendment: collection name (2026-11-30)
+
+Standalone workouts now belong to a collection
+(`docs/API_CONTRACT_STANDALONE_COLLECTIONS.md`), and "Strength on the Go" is
+data rather than a string the clients hardcode. A standalone share snapshots
+its collection's name the same way a program share snapshots the program's.
+
+- **Column:** `Post.sharedCollectionName String?`, set from
+  `session → standaloneWorkout → collection.name` in the same read that
+  checks ownership and status. No extra query; reading posts still reads no
+  session.
+- **Payload:** `workout: { programName, collectionName }`. A program share has
+  only `programName`; a standalone share only `collectionName`. Additive:
+  older apps ignore it.
+- **Backfill:** existing STANDALONE shares get "Strength on the Go", the only
+  collection that existed.
+- **CHECK:** the collection name belongs only to STANDALONE shares. It is
+  **not yet required** for them, because production's previous deploy creates
+  STANDALONE shares without it (expand/contract). Such a share reads as
+  `collectionName: null`, and apps fall back to "completed a workout".
+- **Contract step, after the deploy is live:** re-run the backfill, then make
+  the STANDALONE branch of `Post_workout_share_check` require
+  `"sharedCollectionName" IS NOT NULL`.
+- **Rejected alternative:** reusing `sharedProgramName`. It breaks the
+  existing CHECK, and released apps would start rendering "completed a workout
+  from Strength on the Go" with no app update.

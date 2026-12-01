@@ -1,38 +1,45 @@
+import { STRENGTH_ON_THE_GO_SLUG } from '../../../shared/utils/standalone-collections'
+
 defineRouteMeta({
   openAPI: {
     tags: ['Standalone Workouts'],
     summary: 'List standalone workouts',
-    description: 'Returns a summary list of all standalone ("on the go") workouts, ordered by category then order. Optionally filter by category via the `category` query parameter.',
+    description: 'Returns a summary list of the standalone workouts in one collection, ordered by category then order. With no `collection` parameter it returns only "strength-on-the-go", which is what released iOS builds expect. Collections are listed by GET /api/standalone-collections. Optionally filter by category via the `category` query parameter.',
     parameters: [
-      { name: 'category', in: 'query', required: false, schema: { type: 'string' }, description: 'Filter to a single category (e.g. "Upper Push").' },
+      { name: 'collection', in: 'query', required: false, schema: { type: 'string', default: 'strength-on-the-go' }, description: 'Collection slug. An unknown slug returns an empty list.' },
+      { name: 'category', in: 'query', required: false, schema: { type: 'string' }, description: 'Filter to a single category within the collection (e.g. "Upper Push").' },
     ],
     responses: {
-      200: { description: 'Array of standalone workout summaries (id, category, order, name, description, createdAt, group count)' },
-      400: { description: 'Invalid category parameter' },
+      200: { description: 'Array of standalone workout summaries (id, category, order, name, description, createdAt, group count, and collection { slug, name })' },
+      400: { description: 'Invalid collection or category parameter' },
       401: { description: 'Unauthorized' },
       500: { description: 'Internal server error' },
     },
   },
 })
 
+/** A present query parameter must be one non-blank string; absent is undefined. */
+function optionalParam(value: unknown, message: string): string | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw createError({ statusCode: 400, statusMessage: message })
+  }
+  return value
+}
+
 /**
- * Returns a summary list of all standalone workouts, ordered by category then
- * order. Reference data available to any authenticated user (not user-owned).
+ * Returns a summary list of the standalone workouts in one collection,
+ * ordered by category then order. Reference data available to any
+ * authenticated user (not user-owned).
  */
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
-
-  let category: string | undefined
-  if (query.category !== undefined) {
-    if (typeof query.category !== 'string' || query.category.trim() === '') {
-      throw createError({ statusCode: 400, statusMessage: 'Invalid category' })
-    }
-    category = query.category
-  }
+  const collection = optionalParam(query.collection, 'Invalid collection') ?? STRENGTH_ON_THE_GO_SLUG
+  const category = optionalParam(query.category, 'Invalid category')
 
   try {
     const workouts = await prisma.standaloneWorkout.findMany({
-      where: category ? { category } : undefined,
+      where: { collection: { slug: collection }, ...(category ? { category } : {}) },
       orderBy: [{ category: 'asc' }, { order: 'asc' }],
       select: {
         id: true,
@@ -42,6 +49,7 @@ export default defineEventHandler(async (event) => {
         description: true,
         createdAt: true,
         _count: { select: { groups: true } },
+        collection: { select: { slug: true, name: true } },
       },
     })
     return workouts
