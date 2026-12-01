@@ -5,13 +5,13 @@ defineRouteMeta({
   openAPI: {
     tags: ['Scheduled Workouts'],
     summary: 'Schedule a workout',
-    description: 'Schedules a program day or a Strength on the Go workout on a specific date. Send userProgramId, weekNumber and dayNumber for a program day (one per date and one schedule per day, per run), or standaloneWorkoutId for a standalone workout (one per date per user). A program day and a standalone workout can share a date.',
+    description: 'Schedules a program day or a Strength on the Go workout on a specific date. Send userProgramId, weekNumber and dayNumber for a program day (one per date and one schedule per day, per run), or standaloneWorkoutId for a standalone workout, curated or one of the caller\'s own custom workouts (one per date per user). A program day and a standalone workout can share a date.',
     responses: {
       201: { description: 'Scheduled workout created' },
       400: { description: 'Invalid or missing fields, or both kinds sent' },
       401: { description: 'Unauthorized' },
       403: { description: 'Forbidden — program belongs to another user' },
-      404: { description: 'User program or standalone workout not found' },
+      404: { description: 'User program or standalone workout not found (including another user\'s or an archived custom workout)' },
       409: { description: 'Conflict — date or day already scheduled' },
     },
   },
@@ -79,7 +79,10 @@ export default defineEventHandler(async (event) => {
   })
 })
 
-/** Schedules a Strength on the Go workout. The caller owns the row through userId alone. */
+/**
+ * Schedules a standalone workout: curated, or the caller's own unarchived
+ * custom one (another user's is 404). The caller owns the row through userId alone.
+ */
 async function scheduleStandalone(
   event: H3Event,
   userId: string,
@@ -103,8 +106,8 @@ async function scheduleStandalone(
 
   let standaloneWorkout: { id: string } | null
   try {
-    standaloneWorkout = await prisma.standaloneWorkout.findUnique({
-      where: { id: standaloneWorkoutId },
+    standaloneWorkout = await prisma.standaloneWorkout.findFirst({
+      where: { id: standaloneWorkoutId, ...usableStandaloneWorkout(userId) },
       select: { id: true },
     })
   } catch (error) {

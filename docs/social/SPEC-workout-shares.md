@@ -168,9 +168,30 @@ its collection's name the same way a program share snapshots the program's.
   **not yet required** for them, because production's previous deploy creates
   STANDALONE shares without it (expand/contract). Such a share reads as
   `collectionName: null`, and apps fall back to "completed a workout".
-- **Contract step, after the deploy is live:** re-run the backfill, then make
-  the STANDALONE branch of `Post_workout_share_check` require
-  `"sharedCollectionName" IS NOT NULL`.
+- **Contract step: dropped** (see the custom-workouts amendment below). A
+  STANDALONE share of a custom workout legitimately has no collection name,
+  and the post can't tell which kind it came from, so the column stays
+  optional.
 - **Rejected alternative:** reusing `sharedProgramName`. It breaks the
   existing CHECK, and released apps would start rendering "completed a workout
   from Strength on the Go" with no app update.
+
+## Amendment: custom workouts (2026-12-01)
+
+Users can now build their own standalone workouts
+(`docs/API_CONTRACT_CUSTOM_WORKOUTS.md`). Sharing a session of one works like
+any standalone share, with one difference: **nothing is named**.
+
+- **Snapshot:** `sharedCollectionName` is `null`, because a custom workout is
+  in no collection. The post reads "<author> completed a workout", the
+  wording standalone shares had before collections.
+- **The workout's own name is never shared.** It is the user's own workout
+  data, written by them, and this spec only lets the program library's and
+  collections' public names leave the server (ADR 001). Showing it would need
+  a further amendment.
+- **Nothing else changes:** still only the author's own `COMPLETED` session,
+  once, text only. Archiving or editing the workout later doesn't touch the
+  post.
+- **Consequence:** the planned contract step that would require
+  `sharedCollectionName` on every STANDALONE share is dropped; the CHECK
+  stays as the collection-name amendment left it.

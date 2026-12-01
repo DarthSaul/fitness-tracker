@@ -78,7 +78,7 @@ describe('GET /api/scheduled-workouts', () => {
     ]
     // A program row saved by the previous client has no userId, so it is matched through its run.
     const ownedByCaller = { OR: [{ userId: 'user001' }, { userProgram: { userId: 'user001' } }] }
-    const withStandalone = { standaloneWorkout: { select: { id: true, name: true, category: true, collection: { select: { slug: true, name: true } } } } }
+    const withStandalone = { standaloneWorkout: { select: { id: true, name: true, category: true, origin: true, collection: { select: { slug: true, name: true } } } } }
 
     test('lists every kind the caller has scheduled, with the standalone workout attached', async () => {
       mockFindMany.mockResolvedValueOnce(allKinds)

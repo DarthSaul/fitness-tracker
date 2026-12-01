@@ -68,7 +68,7 @@ describe('GET /api/standalone-workouts', () => {
 
     expect(result).toEqual(mockWorkouts)
     expect(mockFindMany).toHaveBeenCalledWith({
-      where: { collection: { slug: 'strength-on-the-go' } },
+      where: { ownerId: null, collection: { slug: 'strength-on-the-go' } },
       orderBy: [{ category: 'asc' }, { order: 'asc' }],
       select: {
         id: true,
@@ -91,7 +91,7 @@ describe('GET /api/standalone-workouts', () => {
     await (handler as (e: typeof event) => Promise<unknown>)(event)
 
     expect(mockFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { collection: { slug: 'mobility' } } }),
+      expect.objectContaining({ where: { ownerId: null, collection: { slug: 'mobility' } } }),
     )
   })
 
@@ -125,7 +125,7 @@ describe('GET /api/standalone-workouts', () => {
     await (handler as (e: typeof event) => Promise<unknown>)(event)
 
     expect(mockFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { collection: { slug: 'strength-on-the-go' }, category: 'Upper Push' } }),
+      expect.objectContaining({ where: { ownerId: null, collection: { slug: 'strength-on-the-go' }, category: 'Upper Push' } }),
     )
   })
 
@@ -137,7 +137,7 @@ describe('GET /api/standalone-workouts', () => {
     await (handler as (e: typeof event) => Promise<unknown>)(event)
 
     expect(mockFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { collection: { slug: 'mobility' }, category: 'Hips' } }),
+      expect.objectContaining({ where: { ownerId: null, collection: { slug: 'mobility' }, category: 'Hips' } }),
     )
   })
 

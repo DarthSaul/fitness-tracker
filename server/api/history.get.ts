@@ -10,7 +10,7 @@ defineRouteMeta({
       { name: 'beforeId', in: 'query', required: false, schema: { type: 'string' }, description: 'Cursor tiebreaker — id of the last row from the previous page. Must be paired with `before`.' },
     ],
     responses: {
-      200: { description: 'List of completed sessions across both kinds, newest first. STANDALONE rows carry standaloneWorkout { id, category, order, name, collection { slug, name } }' },
+      200: { description: 'List of completed sessions across both kinds, newest first. STANDALONE rows carry standaloneWorkout { id, category, order, name, origin, collection { slug, name } }; category, order and collection are null for a custom workout (origin USER)' },
       400: { description: 'Invalid type, limit, before, or beforeId parameter' },
       401: { description: 'Unauthorized' },
       500: { description: 'Internal server error' },
@@ -118,7 +118,7 @@ export default defineEventHandler(async (event) => {
             include: {
               _count: { select: { completedSets: true } },
               standaloneWorkout: {
-                select: { id: true, category: true, order: true, name: true, collection: { select: { slug: true, name: true } } },
+                select: { id: true, category: true, order: true, name: true, origin: true, collection: { select: { slug: true, name: true } } },
               },
             },
           }),

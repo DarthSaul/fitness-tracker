@@ -69,6 +69,7 @@ Domain organized around immutable program definitions, mutable user progress, an
 - **Program library (immutable):** `Program → ProgramWeek → ProgramDay → ProgramExercise → ExerciseSet`
 - **Exercise catalog:** `Exercise` is keyed by unique `name` and carries a unique URL-safe `slug`, derived via `slugify` (`shared/utils/slug.ts`) only when the row is created. Slugs are write-once — exercise-media storage paths and deep links are filed under them — so the seed never regenerates one and a renamed exercise keeps its slug. Purchased demo clips live in the **private** `exercise-media` Storage bucket; rows store only object keys (`animationPath`/`posterPath`) and `GET /api/exercises/:id/info` signs them for 15 minutes on every read (`server/utils/exercise-media.ts`). The ledger is `media-manifest.json` (committed) plus the gitignored `media-manifest.private.json` (keys); see `docs/licenses/movekit.md`. Each exercise also carries `description`, `muscleFocus` (`MuscleGroup[]`, primary muscles, most-targeted first), `equipment` (`Equipment[]`, every option an "X or Y" name allows), `movementPattern` (`MovementPattern`, one per exercise; `ISOLATION` for single-joint work) and `measuredBy` (`REPS` / `TIME` / `DISTANCE`), for filtering in a future workout builder. Names lead with the implement — "DB …", "Barbell …", "KB …" — which a test enforces. Their source of truth is `prisma/exercise-catalog.ts`: the seed writes them on every run, and `pnpm catalog:details [-- --apply]` writes them to an existing DB without seeding. A new seeded exercise fails `prisma/exercise-catalog.test.ts` until it has an entry. `GET /api/exercises` returns them and filters on `muscle` / `equipment` / `pattern` / `measuredBy` (any-of within a param, AND across params, unknown value → 400). Client contract: `docs/API_CONTRACT_EXERCISE_CATALOG.md`.
 - **Standalone (on-demand) workouts:** `StandaloneCollection → StandaloneWorkout (category, order) → groups → exercises → sets`. "Strength on the Go" (`STRENGTH_ON_THE_GO_SLUG`, `shared/utils/standalone-collections.ts`) is the first collection. `GET /api/standalone-workouts` with no `collection` returns only that one, because released iOS builds call it bare — never widen that default. Every embedded standalone workout carries `collection: { slug, name }`. Client contract: `docs/API_CONTRACT_STANDALONE_COLLECTIONS.md`.
+- **Custom workouts ("My Workouts"):** a `StandaloneWorkout` is curated (`origin CURATED`, in a collection, no owner) or owned (`ownerId`, `origin USER`/`AI`, a name, no collection/category/order); raw CHECK `StandaloneWorkout_curated_or_owned`. Every lookup that reads or accepts a standaloneWorkoutId filters on `usableStandaloneWorkout(userId)` (`server/utils/standalone-workouts.ts`): curated, or the caller's own and not archived, so anything else is 404, never 403. **History is never rewritten:** completed sets cascade from template sets, so PUT on a workout with sessions archives it and creates a new id (moving the user's scheduled dates from today onward), DELETE with sessions archives instead, and both are 409 during an in-progress session (`lockOwnedWorkoutForChange`). Archived workouts stay readable only through session embeds. A share of one carries no name. Client contract: `docs/API_CONTRACT_CUSTOM_WORKOUTS.md`.
 - **User progress (mutable):** `User`, `UserProgram` (saved/active + current position), `WorkoutSession`, `CompletedSet`
 - **A `UserProgram` row is one run, not one program.** A user can hold many rows per program. A run is open until `completedAt` (final day done, or ended early via `PATCH /api/user-programs/:id/complete`) or `archivedAt` (unsaved but kept for its history) is set; both are terminal and the row is never resumed or mutated again. Activating a terminal run resolves to the program's open run, creating a fresh one at week 1 — so `PATCH …/activate` can return a **different id** than it was given. Unsave (`DELETE /api/user-programs/:id`) never destroys completed workouts. "One open run per (user, program)" is a raw partial unique index (see the `schema.prisma` header), which is also what makes a double-save 409. Client contract: `docs/API_CONTRACT_RUNS_AND_EDITING.md`.
 - **Weekly goal and "this week":** `User.weeklyWorkoutGoalEnabled` / `weeklyWorkoutGoal` (1–7, raw CHECK, kept while disabled) / `weekStartDay` (default `SUNDAY`), owner-only on `/api/auth/me`. Every "this week" figure — `GET /api/weekly-goal` and the dashboard's `sessionsThisWeek` — goes through `weekBounds` (`server/utils/week.ts`): local `weekStartDay` 00:00 in an IANA zone, counting `completedAt`. Don't hand-roll week maths. Client contract: `docs/API_CONTRACT_WEEKLY_GOAL.md`.
@@ -529,11 +530,12 @@ workouts are always private to their owner.**
 - [ ] Scheduled cleanup of unattached photos. Today they're swept only when
       the same user uploads again.
 - [ ] Web client social UI
-- [ ] `Post.sharedCollectionName` contract step, once the collections deploy is
-      live: re-run the backfill in
-      `20261130140000_post_shared_collection_name`, then require the name in
-      the STANDALONE branch of `Post_workout_share_check`
-      (`SPEC-workout-shares.md`, amendment).
+- [ ] `Post.sharedCollectionName` backfill re-run, once the collections deploy
+      is live: re-run the backfill in
+      `20261130140000_post_shared_collection_name` for STANDALONE shares of
+      **curated** workouts made by the previous deploy. Don't require the name
+      in the CHECK: a custom workout's share has none by design
+      (`SPEC-workout-shares.md`, custom-workouts amendment).
 
 ### Notifications — API (in progress)
 
@@ -646,6 +648,24 @@ date. A program day and a standalone can share a date. Client contract:
 - [ ] Contract migration, once the expand deploy is live: re-run the `userId`
       backfill (the previous client inserts program rows without it), then
       set `userId` `NOT NULL`.
+
+### Custom workouts ("My Workouts")
+
+Users build their own standalone workouts from the catalog; sessions,
+history, analytics, scheduling and sharing reuse the standalone stack.
+Client contract: `docs/API_CONTRACT_CUSTOM_WORKOUTS.md`.
+
+- [x] API (`feat-custom-workouts`): ownership and archive columns, the
+      visibility rule on every standalone lookup, `GET …/mine`, `POST`, `PUT`
+      and `DELETE /api/standalone-workouts`
+- [ ] Apply migration `20261201120000_custom_standalone_workouts` to the
+      hosted DB before merging (after PR #163's four)
+- [ ] iOS: My Workouts list, builder (on `GET /api/exercises` filters), edit
+      and delete. Decode `category` / `order` / `collection` as optional in
+      every standalone embed. Tracked in the app repo.
+- [ ] Web: no UI yet
+- [ ] Later: freestyle (build-while-logging) sessions, AI-generated workouts
+      (`origin AI`), sharing a template with other users
 
 ### Backlog
 - [ ] `user_program_runs_reconcile` migration — once the runs deploy is live everywhere: re-run the `completedAt` backfill and the duplicate-session cleanup from `20260918120000_user_program_runs` (idempotent) — but tighten the cleanup so a session also survives if it has `notes`, a `WorkoutExerciseSwap` or a `WorkoutExerciseSkip`, not only a `CompletedSet`/`CoreWorkout` (the applied migration omitted those three; its 3 deletions were checked beforehand and had none) — force `isActive = false` on terminal rows, and add `CHECK (NOT ("isActive" AND ("completedAt" IS NOT NULL OR "archivedAt" IS NOT NULL)))`. Deliberately not in the first migration: the previous deploy's activate route re-activates completed rows and would 500 against the CHECK.

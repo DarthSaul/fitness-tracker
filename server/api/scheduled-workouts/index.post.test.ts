@@ -166,7 +166,7 @@ describe('POST /api/scheduled-workouts', () => {
   })
 
   describe('a standalone workout', () => {
-    const mockFindStandalone = (prisma as typeof prisma).standaloneWorkout.findUnique as ReturnType<typeof vi.fn>
+    const mockFindStandalone = (prisma as typeof prisma).standaloneWorkout.findFirst as ReturnType<typeof vi.fn>
     const standaloneBody = { standaloneWorkoutId: 'sa1', scheduledDate: '2026-10-08' }
     const standaloneCreated = { id: 'sw2', userId: 'user001', standaloneWorkoutId: 'sa1', scheduledDate: new Date('2026-10-08') }
 
@@ -180,7 +180,10 @@ describe('POST /api/scheduled-workouts', () => {
 
       expect(await result).toEqual({ scheduledWorkout: standaloneCreated })
       expect(event.node.res.statusCode).toBe(201)
-      expect(mockFindStandalone).toHaveBeenCalledWith({ where: { id: 'sa1' }, select: { id: true } })
+      expect(mockFindStandalone).toHaveBeenCalledWith({
+        where: { id: 'sa1', OR: [{ ownerId: null }, { ownerId: 'user001', archivedAt: null }] },
+        select: { id: true },
+      })
       expect(mockCreate).toHaveBeenCalledWith({
         data: { userId: 'user001', standaloneWorkoutId: 'sa1', scheduledDate: new Date('2026-10-08') },
       })
@@ -234,6 +237,19 @@ describe('POST /api/scheduled-workouts', () => {
       const { result } = call(standaloneBody)
 
       await expect(result).rejects.toMatchObject({ statusCode: 404, statusMessage: 'Standalone workout not found' })
+      expect(mockCreate).not.toHaveBeenCalled()
+    })
+
+    test('404, not 403, for another user\'s custom workout or an archived one', async () => {
+      // The visibility rule is in the lookup, so such a workout is not found.
+      mockFindStandalone.mockResolvedValueOnce(null)
+      const { result } = call({ ...standaloneBody, standaloneWorkoutId: 'someone-elses' })
+
+      await expect(result).rejects.toMatchObject({ statusCode: 404 })
+      expect(mockFindStandalone.mock.calls[0]![0].where).toEqual({
+        id: 'someone-elses',
+        OR: [{ ownerId: null }, { ownerId: 'user001', archivedAt: null }],
+      })
       expect(mockCreate).not.toHaveBeenCalled()
     })
 
