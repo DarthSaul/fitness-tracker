@@ -66,8 +66,12 @@ for src in "${sources[@]}"; do
   else
     filter="scale=720:720:force_original_aspect_ratio=increase,crop=720:720,"
   fi
+  # setsar=1: scale preserves display aspect by changing the sample aspect
+  # ratio, so for a source that signals square pixels the 2-row bands above
+  # come out at ~80:1 (vstack takes its first input's SAR) and the default
+  # crop at 4356:4355. Pin square pixels whatever the source signals.
   ffmpeg -y -v error -i "$src" \
-    -filter_complex "${filter}fps=30,format=yuv420p" \
+    -filter_complex "${filter}fps=30,setsar=1,format=yuv420p" \
     -c:v libx264 -profile:v high -preset slow -crf 27 \
     -an -movflags +faststart \
     "$dir/demo.mp4"
@@ -89,7 +93,7 @@ echo "Consistency check — every line must be identical apart from the slug:"
 for dir in "$OUT"/*/; do
   slug=$(basename "$dir")
   spec=$(ffprobe -v error -select_streams v:0 \
-    -show_entries stream=codec_name,profile,width,height,avg_frame_rate,pix_fmt \
+    -show_entries stream=codec_name,profile,width,height,sample_aspect_ratio,avg_frame_rate,pix_fmt \
     -of csv=p=0 "$dir/demo.mp4")
   printf '%-36s %s\n' "$slug" "$spec"
 done
