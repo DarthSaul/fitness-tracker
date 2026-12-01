@@ -33,19 +33,31 @@ file, skip it. Replacing a clip means a new token, not an overwrite.
 | 9 | Chin Ups | Chin Up | `chin-up` | ☐ skip / ☐ replace |
 | 10 | Pull Ups | Pull Up | `pull-up` | ☐ skip / ☐ replace |
 
-## Blocked — no exercise in the catalog yet (5)
+## Blocked — no exercise row on the hosted DB yet (5)
 
-Each needs an `Exercise` row first: an entry in `prisma/exercise-catalog.ts`
-(name leads with the implement), seeded so the row and its write-once slug
-exist. Then it joins the "Ready" table.
+Each has a catalog entry in `prisma/exercise-catalog.ts` and is listed in
+`CATALOG_ONLY_EXERCISES`, so the seed creates its row (verified on the local
+stack). The names and slugs below are final: the slug is write-once, and the
+clip's storage keys are filed under it.
 
-| # | MoveKit name | Proposed name | Expected slug | Row exists | Then pipeline |
-|---|---|---|---|---|---|
-| 11 | Kettlebell Renegade Rows | KB Renegade Rows | `kb-renegade-rows` | ☐ | ☐ |
-| 12 | Kettlebell Goblet Curl | KB Goblet Curls | `kb-goblet-curls` | ☐ | ☐ |
-| 13 | Reverse Crunch | Bodyweight Reverse Crunch | `bodyweight-reverse-crunch` | ☐ | ☐ |
-| 14 | Sit-Up | Bodyweight Sit-Up | `bodyweight-sit-up` | ☐ | ☐ |
-| 15 | V-Up | Bodyweight V-Up | `bodyweight-v-up` | ☐ | ☐ |
+To create the rows on the hosted DB, **only once the user has approved it**:
+
+```bash
+pnpm catalog:create-missing              # dry run: lists the 5 rows and slugs
+pnpm catalog:create-missing -- --apply   # writes; only inserts, skips rows that exist
+```
+
+A read-only dry run against the hosted DB on 2026-12-01 listed all 5 as
+"to create" with no slug collisions. Then read each new row's id, fill in the
+ledger, and move the row to "Done" through the usual pipeline.
+
+| # | MoveKit name | Our exercise | Slug (`media/raw/<slug>.mp4`) | Exercise id | Row on hosted DB | raw | ledger | norm | up | attach | app |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 11 | Kettlebell Renegade Rows | KB Renegade Rows | `kb-renegade-rows` | — | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 12 | Kettlebell Goblet Curl | KB Goblet Curls | `kb-goblet-curls` | — | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 13 | Reverse Crunch | Bodyweight Reverse Crunch | `bodyweight-reverse-crunch` | — | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 14 | Sit-Up | Bodyweight Sit-Up | `bodyweight-sit-up` | — | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 15 | V-Up | Bodyweight V-Up | `bodyweight-v-up` | — | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 
 ## One-time setup before the first upload
 

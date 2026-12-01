@@ -3,13 +3,15 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve, dirname } from 'node:path'
 import { Equipment, MeasuredBy, MovementPattern, MuscleGroup } from '@prisma/client'
-import { EXERCISE_DETAILS } from './exercise-catalog'
+import { slugify } from '../shared/utils/slug'
+import { CATALOG_ONLY_EXERCISES, EXERCISE_DETAILS } from './exercise-catalog'
 
 const seedSource = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'seed.ts'), 'utf-8')
 
 /**
  * Every exercise name the seed writes to the catalog: the `ex(...)` program
- * helper, the `wex(...)` standalone helper, and the CORE_EXERCISES list.
+ * helper, the `wex(...)` standalone helper, the CORE_EXERCISES list, and
+ * CATALOG_ONLY_EXERCISES (imported, since it lives in exercise-catalog.ts).
  * seed.ts runs main() on import, so it is parsed rather than imported.
  */
 function seededExerciseNames(): Set<string> {
@@ -19,6 +21,9 @@ function seededExerciseNames(): Set<string> {
   }
   const core = seedSource.match(/CORE_EXERCISES = \[([\s\S]*?)\]/)
   for (const m of core![1]!.matchAll(/'([^']+)'/g)) names.add(m[1]!)
+  if (/for \(const name of CATALOG_ONLY_EXERCISES\)/.test(seedSource)) {
+    for (const name of CATALOG_ONLY_EXERCISES) names.add(name)
+  }
   return names
 }
 
@@ -63,9 +68,33 @@ describe('exercise naming', () => {
     expect(misplaced).toEqual([])
   })
 
+  // MoveKit clips bought 2026-12-01 for exercises no workout uses yet. Their
+  // storage paths are filed under these slugs, so the names are pinned.
+  test.each([
+    ['KB Renegade Rows', 'kb-renegade-rows'],
+    ['KB Goblet Curls', 'kb-goblet-curls'],
+    ['Bodyweight Reverse Crunch', 'bodyweight-reverse-crunch'],
+    ['Bodyweight Sit-Up', 'bodyweight-sit-up'],
+    ['Bodyweight V-Up', 'bodyweight-v-up'],
+  ])('%s is seeded and slugs to %s', (name, slug) => {
+    expect(names).toContain(name)
+    expect(CATALOG_ONLY_EXERCISES).toContain(name)
+    expect(slugify(name)).toBe(slug)
+  })
+
   test('the merged duplicate is gone', () => {
     expect(names).not.toContain('Seated DB Shoulder Press')
     expect(names).toContain('DB Seated Overhead Press')
+  })
+})
+
+describe('catalog-only exercises', () => {
+  test('the seed creates a row for each one', () => {
+    expect(seedSource).toMatch(/for \(const name of CATALOG_ONLY_EXERCISES\) \{\s*await prisma\.exercise\.upsert\(/)
+  })
+
+  test('the list has no duplicates', () => {
+    expect(new Set(CATALOG_ONLY_EXERCISES).size).toBe(CATALOG_ONLY_EXERCISES.length)
   })
 })
 
@@ -76,7 +105,7 @@ describe('seed.ts writes exercise details', () => {
     .map(block => block.slice(0, block.indexOf('});')))
 
   test('every catalog upsert applies details on both update and create', () => {
-    expect(upsertBlocks).toHaveLength(3)
+    expect(upsertBlocks).toHaveLength(4)
     for (const block of upsertBlocks) {
       const updateBranch = block.slice(block.indexOf('update:'), block.indexOf('create:'))
       const createBranch = block.slice(block.indexOf('create:'))

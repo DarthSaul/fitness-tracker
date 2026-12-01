@@ -234,6 +234,13 @@ export const EXERCISE_DETAILS: Record<string, ExerciseDetails> = {
     movementPattern: P.HORIZONTAL_PULL,
     measuredBy: U.REPS,
   },
+  'KB Renegade Rows': {
+    description: 'From a high plank with each hand on a kettlebell and your feet wide, row one bell to your hip while pressing the other into the floor, then alternate. Keep your hips square to the floor.',
+    muscleFocus: [M.LATS, M.UPPER_BACK, M.ABS],
+    equipment: [E.KETTLEBELL],
+    movementPattern: P.HORIZONTAL_PULL,
+    measuredBy: U.REPS,
+  },
   'Barbell Shrugs': {
     description: 'Hold a barbell at arm\'s length and shrug your shoulders straight up toward your ears, pausing at the top. Don\'t roll the shoulders.',
     muscleFocus: [M.TRAPS],
@@ -332,6 +339,13 @@ export const EXERCISE_DETAILS: Record<string, ExerciseDetails> = {
     muscleFocus: [M.BICEPS, M.SHOULDERS],
     equipment: [E.DUMBBELL],
     movementPattern: P.VERTICAL_PUSH,
+    measuredBy: U.REPS,
+  },
+  'KB Goblet Curls': {
+    description: 'Hold one kettlebell by the horns at arm\'s length, curl it to your chest with your elbows pinned to your sides, then lower it under control.',
+    muscleFocus: [M.BICEPS, M.FOREARMS],
+    equipment: [E.KETTLEBELL],
+    movementPattern: P.ISOLATION,
     measuredBy: U.REPS,
   },
 
@@ -652,7 +666,46 @@ export const EXERCISE_DETAILS: Record<string, ExerciseDetails> = {
     movementPattern: P.CORE,
     measuredBy: U.TIME,
   },
+  'Bodyweight Reverse Crunch': {
+    description: 'Lie on your back with your knees bent over your hips and curl your pelvis off the floor, drawing your knees toward your chest. Lower slowly without swinging your legs.',
+    muscleFocus: [M.ABS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+  'Bodyweight Sit-Up': {
+    description: 'Lie on your back with your knees bent and feet flat, and curl your torso all the way up until your chest is over your thighs, then lower under control.',
+    muscleFocus: [M.ABS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+  'Bodyweight V-Up': {
+    description: 'Lie flat with your arms overhead, then raise your straight legs and torso together, reaching your hands toward your feet and balancing on your hips. Lower both back down under control.',
+    muscleFocus: [M.ABS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
 }
+
+/**
+ * Exercises the catalog holds but no program or standalone workout uses yet,
+ * so nothing else would create their rows. The seed upserts them directly,
+ * and `scripts/catalog/create-catalog-only-exercises.ts` creates any that are
+ * missing from an existing database without running the seed.
+ *
+ * Their purchased MoveKit clips (2026-12-01) are filed under each row's
+ * write-once slug, so renaming one after its row exists does not move its
+ * media. A name can stay here after a workout starts using it.
+ */
+export const CATALOG_ONLY_EXERCISES: readonly string[] = [
+  'KB Renegade Rows',
+  'KB Goblet Curls',
+  'Bodyweight Reverse Crunch',
+  'Bodyweight Sit-Up',
+  'Bodyweight V-Up',
+]
 
 /**
  * The details to write for an exercise, or nothing if the name has no entry

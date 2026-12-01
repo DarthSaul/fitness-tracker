@@ -1,6 +1,6 @@
 import { PrismaClient, ExerciseGroupType } from '@prisma/client';
 import { slugify } from '../shared/utils/slug';
-import { exerciseDetails } from './exercise-catalog';
+import { CATALOG_ONLY_EXERCISES, exerciseDetails } from './exercise-catalog';
 import { STRENGTH_ON_THE_GO_SLUG } from '../shared/utils/standalone-collections';
 
 const prisma = new PrismaClient();
@@ -8848,6 +8848,17 @@ async function main(): Promise<void> {
 	console.log(
 		`Upserted ${CORE_EXERCISES.length} core exercises (${staleCore.length} stale removed/unflagged)\n`,
 	);
+
+	// Catalog exercises no workout uses yet (e.g. ones with purchased demo
+	// clips). Nothing above creates them, so upsert them here.
+	for (const name of CATALOG_ONLY_EXERCISES) {
+		await prisma.exercise.upsert({
+			where: { name },
+			update: { ...exerciseDetails(name), ...(EXERCISE_MEDIA[name] ?? {}) },
+			create: { name, slug: slugify(name), ...exerciseDetails(name), ...(EXERCISE_MEDIA[name] ?? {}) },
+		});
+	}
+	console.log(`Upserted ${CATALOG_ONLY_EXERCISES.length} catalog-only exercises\n`);
 
 	// Seed each program
 	console.log('Seeding Brick House...');
