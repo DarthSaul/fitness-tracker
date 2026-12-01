@@ -19,7 +19,7 @@ import { parseUsername, normalizeUsername, usernameProblem } from './server/util
 import { meSelect, parseBio, parseWeeklyWorkoutGoal, parseWeekStartDay, WEEK_START_DAYS } from './server/utils/profile'
 import { weekBounds, parseTimeZoneParam, completedWorkoutsBetween } from './server/utils/week'
 import { notificationSelect, toNotificationPayload, inboxWhere, notificationKeys } from './server/utils/notifications'
-import { CUSTOM_WORKOUT_LIMITS, usableStandaloneWorkout, standaloneWorkoutDetailInclude, parseCustomWorkoutInput, assertCatalogExercises, customWorkoutGroupsCreate, localDateUtc, lockOwnedWorkoutForChange } from './server/utils/standalone-workouts'
+import { CUSTOM_WORKOUT_LIMITS, usableStandaloneWorkout, standaloneWorkoutDetailInclude, parseCustomWorkoutInput, assertCatalogExercises, customWorkoutGroupsCreate, localDateUtc, lockOwnedWorkoutForChange, lockUsableStandaloneWorkout } from './server/utils/standalone-workouts'
 import { NOTIFICATION_TYPES, formatReminderTime, parseReminderTime, isValidTimeZone, loadNotificationPreferences, parseReminderDay, formatReminderDay } from './server/utils/notification-preferences'
 
 // ── Sentry SDK (imported by server/middleware/auth.ts) ───────────────────────
@@ -335,3 +335,4 @@ vi.stubGlobal('assertCatalogExercises', assertCatalogExercises)
 vi.stubGlobal('customWorkoutGroupsCreate', customWorkoutGroupsCreate)
 vi.stubGlobal('localDateUtc', localDateUtc)
 vi.stubGlobal('lockOwnedWorkoutForChange', lockOwnedWorkoutForChange)
+vi.stubGlobal('lockUsableStandaloneWorkout', lockUsableStandaloneWorkout)

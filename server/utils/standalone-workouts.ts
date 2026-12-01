@@ -34,6 +34,30 @@ export function usableStandaloneWorkout(userId: string): Prisma.StandaloneWorkou
   return { OR: [{ ownerId: null }, { ownerId: userId, archivedAt: null }] }
 }
 
+/**
+ * usableStandaloneWorkout as a row lock, for routes that attach something to
+ * the workout (start a session, schedule it). The WHERE must stay equivalent
+ * to usableStandaloneWorkout.
+ *
+ * FOR SHARE conflicts with the FOR UPDATE lock PUT and DELETE take
+ * (lockOwnedWorkoutForChange). If one of those is in flight, this waits for it;
+ * Postgres then re-checks the WHERE against the committed row, so a workout
+ * archived or deleted meanwhile is not found (404) rather than gaining a
+ * session or a schedule. Call it inside the same transaction as the insert.
+ */
+export async function lockUsableStandaloneWorkout(
+  tx: Pick<Prisma.TransactionClient, '$queryRaw'>,
+  id: string,
+  userId: string,
+): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "StandaloneWorkout"
+    WHERE "id" = ${id}
+      AND ("ownerId" IS NULL OR ("ownerId" = ${userId} AND "archivedAt" IS NULL))
+    FOR SHARE`
+  return rows.length > 0
+}
+
 /** GET /api/standalone-workouts/:id and the create/replace responses. */
 export const standaloneWorkoutDetailInclude = {
   collection: { select: { slug: true, name: true } },

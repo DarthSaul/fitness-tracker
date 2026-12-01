@@ -28,12 +28,9 @@ export default defineEventHandler(async (event) => {
     // Transaction guards against a TOCTOU race between the in-progress check and
     // insert; the partial unique index is the final backstop (P2002 -> 409).
     const session = await prisma.$transaction(async (tx) => {
-      const workout = await tx.standaloneWorkout.findFirst({
-        where: { id: standaloneWorkoutId, ...usableStandaloneWorkout(userId) },
-        select: { id: true },
-      })
-
-      if (!workout) {
+      // Locked, so a concurrent edit or delete that archives the workout
+      // finishes first and the start is then 404.
+      if (!(await lockUsableStandaloneWorkout(tx, standaloneWorkoutId, userId))) {
         throw createError({ statusCode: 404, statusMessage: 'Standalone workout not found' })
       }
 

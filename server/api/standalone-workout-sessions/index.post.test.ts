@@ -20,7 +20,7 @@ const mockCreateError = createError as ReturnType<typeof vi.fn>
 
 // Transaction-scoped mocks (used inside the interactive transaction callback)
 const txMocks = {
-  findFirstWorkout: vi.fn(),
+  lockWorkout: vi.fn(),
   findFirstSession: vi.fn(),
   createSession: vi.fn(),
 }
@@ -56,7 +56,7 @@ describe('POST /api/standalone-workout-sessions', () => {
     })
     mockTransaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
       const tx = {
-        standaloneWorkout: { findFirst: txMocks.findFirstWorkout },
+        $queryRaw: txMocks.lockWorkout,
         standaloneWorkoutSession: { findFirst: txMocks.findFirstSession, create: txMocks.createSession },
       }
       return fn(tx)
@@ -64,7 +64,7 @@ describe('POST /api/standalone-workout-sessions', () => {
   })
 
   test('starts a session and returns 201 with the session', async () => {
-    txMocks.findFirstWorkout.mockResolvedValueOnce(mockWorkout)
+    txMocks.lockWorkout.mockResolvedValueOnce([{ id: 'sw001' }])
     txMocks.findFirstSession.mockResolvedValueOnce(null)
     txMocks.createSession.mockResolvedValueOnce(mockSession)
 
@@ -73,10 +73,8 @@ describe('POST /api/standalone-workout-sessions', () => {
 
     expect(result).toEqual({ session: mockSession })
     expect(event.node.res.statusCode).toBe(201)
-    expect(txMocks.findFirstWorkout).toHaveBeenCalledWith({
-      where: { id: 'sw001', OR: [{ ownerId: null }, { ownerId: 'user001', archivedAt: null }] },
-      select: { id: true },
-    })
+    // The workout is locked under the usable rule before the session is created.
+    expect(txMocks.lockWorkout.mock.calls[0]!.slice(1)).toEqual(['sw001', 'user001'])
     expect(txMocks.findFirstSession).toHaveBeenCalledWith({
       where: { userId: 'user001', standaloneWorkoutId: 'sw001', status: 'IN_PROGRESS' },
     })
@@ -113,7 +111,7 @@ describe('POST /api/standalone-workout-sessions', () => {
   })
 
   test('throws 404 when standalone workout does not exist', async () => {
-    txMocks.findFirstWorkout.mockResolvedValueOnce(null)
+    txMocks.lockWorkout.mockResolvedValueOnce([])
 
     const event = makeEvent()
     await expect(
@@ -121,23 +119,21 @@ describe('POST /api/standalone-workout-sessions', () => {
     ).rejects.toMatchObject({ statusCode: 404, statusMessage: 'Standalone workout not found' })
   })
 
-  test('another user\'s custom workout, or an archived one, is 404 and starts nothing', async () => {
+  test('another user\'s custom workout, or one archived by a concurrent edit, is 404 and starts nothing', async () => {
     // Filtered out by the visibility rule in the query.
-    txMocks.findFirstWorkout.mockResolvedValueOnce(null)
+    txMocks.lockWorkout.mockResolvedValueOnce([])
     mockReadBody.mockResolvedValueOnce({ standaloneWorkoutId: 'someone-elses' })
 
     const event = makeEvent()
     await expect(
       (handler as unknown as (e: typeof event) => Promise<unknown>)(event),
     ).rejects.toMatchObject({ statusCode: 404 })
-    expect(txMocks.findFirstWorkout.mock.calls[0]![0].where).toEqual({
-      id: 'someone-elses',
-      OR: [{ ownerId: null }, { ownerId: 'user001', archivedAt: null }],
-    })
+    expect(txMocks.lockWorkout.mock.calls[0]!.slice(1)).toEqual(['someone-elses', 'user001'])
+    expect(txMocks.createSession).not.toHaveBeenCalled()
   })
 
   test('throws 409 when an in-progress session already exists', async () => {
-    txMocks.findFirstWorkout.mockResolvedValueOnce(mockWorkout)
+    txMocks.lockWorkout.mockResolvedValueOnce([{ id: 'sw001' }])
     txMocks.findFirstSession.mockResolvedValueOnce(mockSession)
 
     const event = makeEvent()
@@ -161,7 +157,7 @@ describe('POST /api/standalone-workout-sessions', () => {
 
   test('throws 500 and logs on unexpected error', async () => {
     const dbError = new Error('connection reset')
-    txMocks.findFirstWorkout.mockRejectedValueOnce(dbError)
+    txMocks.lockWorkout.mockRejectedValueOnce(dbError)
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const event = makeEvent()
@@ -180,7 +176,7 @@ describe('POST /api/standalone-workout-sessions', () => {
     const h3Error = new Error('Standalone workout not found') as Error & { statusCode: number; statusMessage: string }
     h3Error.statusCode = 404
     h3Error.statusMessage = 'Standalone workout not found'
-    txMocks.findFirstWorkout.mockRejectedValueOnce(h3Error)
+    txMocks.lockWorkout.mockRejectedValueOnce(h3Error)
 
     const event = makeEvent()
     const thrown = await (handler as unknown as (e: typeof event) => Promise<unknown>)(event).catch((e: unknown) => e) as { statusCode: number }
@@ -192,7 +188,7 @@ describe('POST /api/standalone-workout-sessions', () => {
   })
 
   test('uses interactive $transaction for atomic check-and-create', async () => {
-    txMocks.findFirstWorkout.mockResolvedValueOnce(mockWorkout)
+    txMocks.lockWorkout.mockResolvedValueOnce([{ id: 'sw001' }])
     txMocks.findFirstSession.mockResolvedValueOnce(null)
     txMocks.createSession.mockResolvedValueOnce(mockSession)
 

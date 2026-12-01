@@ -530,12 +530,11 @@ workouts are always private to their owner.**
 - [ ] Scheduled cleanup of unattached photos. Today they're swept only when
       the same user uploads again.
 - [ ] Web client social UI
-- [ ] `Post.sharedCollectionName` backfill re-run, once the collections deploy
-      is live: re-run the backfill in
-      `20261130140000_post_shared_collection_name` for STANDALONE shares of
-      **curated** workouts made by the previous deploy. Don't require the name
-      in the CHECK: a custom workout's share has none by design
-      (`SPEC-workout-shares.md`, custom-workouts amendment).
+- [x] `Post.sharedCollectionName` backfill re-run: folded into
+      `20261201120000_custom_standalone_workouts`, applied while no custom
+      workout exists. **Never run it again** — a custom workout's share has no
+      collection name by design and can't be told apart once its session is
+      deleted (`SPEC-workout-shares.md`, custom-workouts amendment).
 
 ### Notifications — API (in progress)
 
@@ -659,7 +658,8 @@ Client contract: `docs/API_CONTRACT_CUSTOM_WORKOUTS.md`.
       visibility rule on every standalone lookup, `GET …/mine`, `POST`, `PUT`
       and `DELETE /api/standalone-workouts`
 - [ ] Apply migration `20261201120000_custom_standalone_workouts` to the
-      hosted DB before merging (after PR #163's four)
+      hosted DB before merging (after PR #163's four, and once #163's deploy
+      is live: it includes the last re-run of the share backfill)
 - [ ] iOS: My Workouts list, builder (on `GET /api/exercises` filters), edit
       and delete. Decode `category` / `order` / `collection` as optional in
       every standalone embed. Tracked in the app repo.

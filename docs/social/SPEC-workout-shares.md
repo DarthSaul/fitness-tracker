@@ -195,3 +195,13 @@ any standalone share, with one difference: **nothing is named**.
 - **Consequence:** the planned contract step that would require
   `sharedCollectionName` on every STANDALONE share is dropped; the CHECK
   stays as the collection-name amendment left it.
+- **The collection-name backfill runs once more, then never again.** A custom
+  workout's share and a pre-collections curated share both have
+  `sharedCollectionName` null, and once the session is deleted (the link is
+  set to null) nothing on the post tells them apart. So the backfill's re-run
+  is the last statement of `20261201120000_custom_standalone_workouts`, which
+  is applied before any custom workout can exist and after the collections
+  deploy (which always records the name) is live. Do not run it again: it
+  would label custom-workout shares "Strength on the Go". Should a later
+  change need to tell the two apart, add a snapshot column (for example the
+  workout's `origin`) when the share is created, never infer it.

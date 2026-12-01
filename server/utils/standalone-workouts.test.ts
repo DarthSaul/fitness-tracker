@@ -7,6 +7,7 @@ import {
   customWorkoutGroupsCreate,
   localDateUtc,
   lockOwnedWorkoutForChange,
+  lockUsableStandaloneWorkout,
 } from './standalone-workouts'
 
 const set = { reps: 10, weight: 20 }
@@ -209,5 +210,27 @@ describe('lockOwnedWorkoutForChange', () => {
     tx.$queryRaw.mockResolvedValue([{ origin: 'USER', archivedAt: null }])
     tx.standaloneWorkoutSession.findMany.mockResolvedValue([{ status: 'COMPLETED' }, { status: 'IN_PROGRESS' }])
     await expect(lockOwnedWorkoutForChange(tx as never, 'w1', 'u1')).rejects.toMatchObject({ statusCode: 409 })
+  })
+})
+
+describe('lockUsableStandaloneWorkout', () => {
+  const tx = { $queryRaw: vi.fn() }
+
+  beforeEach(() => vi.clearAllMocks())
+
+  it('locks the row FOR SHARE under the same rule as usableStandaloneWorkout', async () => {
+    tx.$queryRaw.mockResolvedValue([{ id: 'w1' }])
+
+    await expect(lockUsableStandaloneWorkout(tx as never, 'w1', 'u1')).resolves.toBe(true)
+
+    const [strings, ...values] = tx.$queryRaw.mock.calls[0]!
+    const sql = (strings as string[]).join('?').replace(/\s+/g, ' ')
+    expect(sql).toContain('WHERE "id" = ? AND ("ownerId" IS NULL OR ("ownerId" = ? AND "archivedAt" IS NULL)) FOR SHARE')
+    expect(values).toEqual(['w1', 'u1'])
+  })
+
+  it('is false when no usable row matches (another user\'s, archived or missing)', async () => {
+    tx.$queryRaw.mockResolvedValue([])
+    await expect(lockUsableStandaloneWorkout(tx as never, 'w1', 'u1')).resolves.toBe(false)
   })
 })

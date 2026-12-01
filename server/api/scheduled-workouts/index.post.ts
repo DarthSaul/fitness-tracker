@@ -104,24 +104,13 @@ async function scheduleStandalone(
 
   const parsedDate = parseScheduledDate(scheduledDate)
 
-  let standaloneWorkout: { id: string } | null
-  try {
-    standaloneWorkout = await prisma.standaloneWorkout.findFirst({
-      where: { id: standaloneWorkoutId, ...usableStandaloneWorkout(userId) },
-      select: { id: true },
-    })
-  } catch (error) {
-    ;(event.context.logger ?? logger).error({ err: error, route: 'POST /api/scheduled-workouts' }, '[POST /api/scheduled-workouts] Failed to look up standalone workout')
-    throw createError({ statusCode: 500, statusMessage: 'Failed to schedule workout' })
-  }
-
-  if (!standaloneWorkout) {
-    throw createError({ statusCode: 404, statusMessage: 'Standalone workout not found' })
-  }
-
+  // The lookup is a row lock in the insert's transaction, so an edit or delete
+  // archiving the workout concurrently finishes first and this is then 404,
+  // rather than leaving a schedule on the archived version.
   return createScheduled(event, {
     data: { userId, standaloneWorkoutId, scheduledDate: parsedDate },
     conflictMessage: 'A standalone workout is already scheduled on this date',
+    standaloneWorkoutId,
   })
 }
 
@@ -147,16 +136,30 @@ function parseScheduledDate(scheduledDate: unknown): Date {
   return parsedDate
 }
 
+/**
+ * Inserts the row. With `standaloneWorkoutId`, first locks that workout under
+ * the usable rule in the same transaction (404 if it isn't usable).
+ */
 async function createScheduled(
   event: H3Event,
-  { data, conflictMessage }: { data: Prisma.ScheduledWorkoutUncheckedCreateInput, conflictMessage: string },
+  { data, conflictMessage, standaloneWorkoutId }: {
+    data: Prisma.ScheduledWorkoutUncheckedCreateInput
+    conflictMessage: string
+    standaloneWorkoutId?: string
+  },
 ) {
   try {
-    const scheduled = await prisma.scheduledWorkout.create({ data })
+    const scheduled = await prisma.$transaction(async (tx) => {
+      if (standaloneWorkoutId && !(await lockUsableStandaloneWorkout(tx, standaloneWorkoutId, data.userId!))) {
+        throw createError({ statusCode: 404, statusMessage: 'Standalone workout not found' })
+      }
+      return tx.scheduledWorkout.create({ data })
+    })
 
     event.node.res.statusCode = 201
     return { scheduledWorkout: scheduled }
   } catch (error) {
+    if ((error as { statusCode?: number }).statusCode) throw error
     if ((error as { code?: string }).code === 'P2002') {
       throw createError({ statusCode: 409, statusMessage: conflictMessage })
     }

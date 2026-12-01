@@ -36,3 +36,14 @@ ALTER TABLE "StandaloneWorkout" ADD CONSTRAINT "StandaloneWorkout_curated_or_own
     AND "ownerId" IS NOT NULL AND "name" IS NOT NULL AND btrim("name") <> ''
     AND "collectionId" IS NULL AND "category" IS NULL AND "order" IS NULL)
 );
+
+-- Re-run of the 20261130140000 backfill, which the collections deploy left
+-- for later. It must run HERE, while no custom workout exists: a share of a
+-- custom workout has sharedCollectionName NULL by design, and once its
+-- session is deleted nothing on the Post tells it apart from a curated share,
+-- so the backfill can never safely run again after this. Every STANDALONE
+-- share still without a name was made by a deploy before collections, when
+-- "Strength on the Go" was the only collection.
+UPDATE "Post"
+SET "sharedCollectionName" = 'Strength on the Go'
+WHERE "sharedWorkoutKind" = 'STANDALONE' AND "sharedCollectionName" IS NULL;
