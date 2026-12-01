@@ -202,6 +202,10 @@ any standalone share, with one difference: **nothing is named**.
   is the last statement of `20261201120000_custom_standalone_workouts`, which
   is applied before any custom workout can exist and after the collections
   deploy (which always records the name) is live. Do not run it again: it
-  would label custom-workout shares "Strength on the Go". Should a later
+  would label custom-workout shares "Strength on the Go". If a curated share
+  ever does need repairing, bound the `UPDATE` by creation time
+  (`"createdAt" < '2026-12-01 04:15:24'`, the collections deploy in UTC; a
+  null name before then can only be "Strength on the Go"), never by a join to
+  the session, which may be gone. Should a later
   change need to tell the two apart, add a snapshot column (for example the
   workout's `origin`) when the share is created, never infer it.
