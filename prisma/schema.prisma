@@ -54,6 +54,69 @@ enum ExerciseGroupType {
   SUPERSET
 }
 
+// Exercise.muscleFocus. One vocabulary for "shoulder", "bicep" etc. so the
+// workout builder can filter on it; all three delt heads are SHOULDERS, and
+// UPPER_BACK is the rhomboids/mid-traps (rows, face pulls, pull-aparts).
+enum MuscleGroup {
+  CHEST
+  SHOULDERS
+  TRICEPS
+  BICEPS
+  FOREARMS
+  LATS
+  UPPER_BACK
+  TRAPS
+  LOWER_BACK
+  ABS
+  OBLIQUES
+  GLUTES
+  QUADS
+  HAMSTRINGS
+  ADDUCTORS
+  CALVES
+}
+
+// Exercise.equipment: every implement the exercise names or needs. Where the
+// name offers a choice ("Cable or Band Pushdowns") all the options are listed.
+enum Equipment {
+  BARBELL
+  EZ_BAR
+  DUMBBELL
+  KETTLEBELL
+  CABLE
+  BAND
+  WEIGHT_PLATE
+  BODYWEIGHT
+  BENCH
+  PULL_UP_BAR
+  DIP_STATION
+  HYPEREXTENSION_BENCH
+  AB_WHEEL
+}
+
+// Exercise.movementPattern: the one movement an exercise trains, for building
+// balanced workouts. ISOLATION covers single-joint work (curls, raises,
+// pushdowns, shrugs) that fits none of the compound patterns.
+enum MovementPattern {
+  SQUAT
+  HINGE
+  LUNGE
+  HORIZONTAL_PUSH
+  VERTICAL_PUSH
+  HORIZONTAL_PULL
+  VERTICAL_PULL
+  CARRY
+  CORE
+  ISOLATION
+}
+
+// Exercise.measuredBy: how a set of the exercise is counted.
+enum MeasuredBy {
+  REPS
+  TIME
+  DISTANCE
+}
+
 enum Platform {
   IOS
 }
@@ -275,14 +338,19 @@ model ExerciseGroup {
 }
 
 model Exercise {
-  id            String  @id @default(cuid())
-  name          String  @unique
-  slug          String  @unique // URL-safe, derived from name at creation (shared/utils/slug.ts); write-once
-  description   String?
-  isCore        Boolean @default(false)
-  videoUrl      String? // YouTube demonstration link
-  animationPath String? // object key in the PRIVATE exercise-media bucket — never a URL; the API signs it on read
-  posterPath    String? // still frame for animationPath, same bucket and key scheme
+  id              String           @id @default(cuid())
+  name            String           @unique
+  slug            String           @unique // URL-safe, derived from name at creation (shared/utils/slug.ts); write-once
+  description     String?
+  isCore          Boolean          @default(false)
+  videoUrl        String? // YouTube demonstration link
+  animationPath   String? // object key in the PRIVATE exercise-media bucket — never a URL; the API signs it on read
+  posterPath      String? // still frame for animationPath, same bucket and key scheme
+  // Catalog details, written by the seed from prisma/exercise-catalog.ts.
+  muscleFocus     MuscleGroup[]    @default([]) // primary muscles, most-targeted first
+  equipment       Equipment[]      @default([])
+  movementPattern MovementPattern?
+  measuredBy      MeasuredBy       @default(REPS)
 
   programExercises           ProgramExercise[]
   userExerciseNotes          UserExerciseNote[]
@@ -545,19 +613,37 @@ model Feedback {
 //   WHERE "status" = 'IN_PROGRESS';
 // ---------------------------------------------------------------------------
 
-model StandaloneWorkout {
+// A named set of standalone workouts, e.g. "Strength on the Go", shown as one
+// entry in the On Demand section. Clients address it by slug.
+// GET /api/standalone-workouts with no `collection` returns only
+// "strength-on-the-go" (STRENGTH_ON_THE_GO_SLUG), which is what released iOS
+// builds expect. See docs/API_CONTRACT_STANDALONE_COLLECTIONS.md.
+model StandaloneCollection {
   id          String   @id @default(cuid())
-  category    String
-  order       Int
-  name        String?
+  slug        String   @unique
+  name        String
   description String?
+  order       Int      @unique
   createdAt   DateTime @default(now())
 
+  workouts StandaloneWorkout[]
+}
+
+model StandaloneWorkout {
+  id           String   @id @default(cuid())
+  collectionId String
+  category     String
+  order        Int
+  name         String?
+  description  String?
+  createdAt    DateTime @default(now())
+
+  collection        StandaloneCollection       @relation(fields: [collectionId], references: [id])
   groups            StandaloneWorkoutGroup[]
   sessions          StandaloneWorkoutSession[]
   scheduledWorkouts ScheduledWorkout[]
 
-  @@unique([category, order])
+  @@unique([collectionId, category, order])
 }
 
 model StandaloneWorkoutGroup {
@@ -708,12 +794,16 @@ model Post {
 
   /// Set when the post shares a workout. With sharedProgramName, a snapshot
   /// taken at creation, so the share text survives the session being deleted.
-  sharedWorkoutKind   WorkoutShareKind?
+  sharedWorkoutKind    WorkoutShareKind?
   /// The program's name when shared (PROGRAM only).
-  sharedProgramName   String?
+  sharedProgramName    String?
+  /// The standalone collection's name when shared (STANDALONE only), e.g.
+  /// "Strength on the Go". Nullable until the contract step: the previous
+  /// deploy creates STANDALONE shares without it.
+  sharedCollectionName String?
   /// Once-per-session guards; nulled if the session is deleted.
-  workoutSessionId    String?           @unique
-  standaloneSessionId String?           @unique
+  workoutSessionId     String?           @unique
+  standaloneSessionId  String?           @unique
 
   author            User                      @relation(fields: [authorId], references: [id], onDelete: Cascade)
   photos            PostPhoto[]

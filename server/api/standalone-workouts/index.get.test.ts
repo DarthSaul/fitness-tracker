@@ -2,10 +2,12 @@
  * Tests for server/api/standalone-workouts/index.get.ts
  *
  * Coverage strategy:
- *  - Happy path: returns array of standalone workouts, no category filter
+ *  - Happy path: with no params, returns only the Strength on the Go
+ *    collection (what released iOS builds expect), each with its collection
+ *  - Collection filter: `collection` slug selects another collection
  *  - Category filter: applies where clause when category is a valid string
  *  - Validation: 400 on empty-string category, whitespace category, non-string
- *    (array) category from a repeated query param
+ *    (array) category from a repeated query param; the same for `collection`
  *  - Error propagation: throws 500 when findMany rejects (non-H3 error), logs
  *    via logger.error
  *  - H3 error pass-through: re-throws an H3 error from findMany without
@@ -32,6 +34,7 @@ const mockWorkouts = [
     description: 'Chest, shoulders, triceps',
     createdAt: new Date(),
     _count: { groups: 3 },
+    collection: { slug: 'strength-on-the-go', name: 'Strength on the Go' },
   },
   {
     id: 'sw002',
@@ -41,6 +44,7 @@ const mockWorkouts = [
     description: null,
     createdAt: new Date(),
     _count: { groups: 2 },
+    collection: { slug: 'strength-on-the-go', name: 'Strength on the Go' },
   },
 ]
 
@@ -56,7 +60,7 @@ describe('GET /api/standalone-workouts', () => {
     })
   })
 
-  test('returns array of standalone workouts with no category filter', async () => {
+  test('with no params, returns only Strength on the Go, same fields as before plus collection', async () => {
     mockFindMany.mockResolvedValueOnce(mockWorkouts)
 
     const event = makeEvent()
@@ -64,7 +68,7 @@ describe('GET /api/standalone-workouts', () => {
 
     expect(result).toEqual(mockWorkouts)
     expect(mockFindMany).toHaveBeenCalledWith({
-      where: undefined,
+      where: { collection: { slug: 'strength-on-the-go' } },
       orderBy: [{ category: 'asc' }, { order: 'asc' }],
       select: {
         id: true,
@@ -74,11 +78,46 @@ describe('GET /api/standalone-workouts', () => {
         description: true,
         createdAt: true,
         _count: { select: { groups: true } },
+        collection: { select: { slug: true, name: true } },
       },
     })
   })
 
-  test('applies category filter when a valid category is provided', async () => {
+  test('collection selects that collection by slug', async () => {
+    mockGetQuery.mockReturnValue({ collection: 'mobility' })
+    mockFindMany.mockResolvedValueOnce([])
+
+    const event = makeEvent()
+    await (handler as (e: typeof event) => Promise<unknown>)(event)
+
+    expect(mockFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { collection: { slug: 'mobility' } } }),
+    )
+  })
+
+  test('an unknown collection slug returns an empty list, like an unknown category', async () => {
+    mockGetQuery.mockReturnValue({ collection: 'no-such-collection' })
+    mockFindMany.mockResolvedValueOnce([])
+
+    const event = makeEvent()
+    expect(await (handler as (e: typeof event) => Promise<unknown>)(event)).toEqual([])
+  })
+
+  test.each([
+    ['an empty string', ''],
+    ['whitespace only', '   '],
+    ['not a string (repeated query param)', ['a', 'b']],
+  ])('throws 400 when collection is %s', async (_label, collection) => {
+    mockGetQuery.mockReturnValue({ collection })
+
+    const event = makeEvent()
+    await expect(
+      (handler as (e: typeof event) => Promise<unknown>)(event),
+    ).rejects.toMatchObject({ statusCode: 400, statusMessage: 'Invalid collection' })
+    expect(mockFindMany).not.toHaveBeenCalled()
+  })
+
+  test('applies category filter within the default collection', async () => {
     mockGetQuery.mockReturnValue({ category: 'Upper Push' })
     mockFindMany.mockResolvedValueOnce([mockWorkouts[0]])
 
@@ -86,7 +125,19 @@ describe('GET /api/standalone-workouts', () => {
     await (handler as (e: typeof event) => Promise<unknown>)(event)
 
     expect(mockFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { category: 'Upper Push' } }),
+      expect.objectContaining({ where: { collection: { slug: 'strength-on-the-go' }, category: 'Upper Push' } }),
+    )
+  })
+
+  test('combines collection and category', async () => {
+    mockGetQuery.mockReturnValue({ collection: 'mobility', category: 'Hips' })
+    mockFindMany.mockResolvedValueOnce([])
+
+    const event = makeEvent()
+    await (handler as (e: typeof event) => Promise<unknown>)(event)
+
+    expect(mockFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { collection: { slug: 'mobility' }, category: 'Hips' } }),
     )
   })
 

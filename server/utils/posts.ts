@@ -23,6 +23,7 @@ export const postSelect = {
   // The share snapshot only: never the session itself (SPEC-workout-shares.md).
   sharedWorkoutKind: true,
   sharedProgramName: true,
+  sharedCollectionName: true,
 } satisfies Prisma.PostSelect
 
 export type PostRow = Prisma.PostGetPayload<{ select: typeof postSelect }>
@@ -48,10 +49,12 @@ export interface PostPayload {
   /** Per-emoji totals (blocked users excluded) and whether the caller reacted. */
   reactions: ReactionSummary[]
   /**
-   * A shared workout, as text-only data: null when the post shares none;
-   * programName null for a standalone workout.
+   * A shared workout, as text-only data: null when the post shares none.
+   * A program workout has programName; a standalone one has collectionName
+   * (e.g. "Strength on the Go"), which is null only on a share made by the
+   * previous deploy after the backfill ran. The other is always null.
    */
-  workout: { programName: string | null } | null
+  workout: { programName: string | null, collectionName: string | null } | null
 }
 
 /**
@@ -76,7 +79,7 @@ export async function toPostPayloads(rows: PostRow[], viewerId: string): Promise
     photos: row.photos.map((p) => ({ id: p.id, url: signed.urls.get(p.storagePath)!, width: p.width, height: p.height })),
     photosExpireAt: row.photos.length > 0 ? signed.expiresAt : null,
     reactions: reactions.get(row.id) ?? [],
-    workout: row.sharedWorkoutKind ? { programName: row.sharedProgramName } : null,
+    workout: row.sharedWorkoutKind ? { programName: row.sharedProgramName, collectionName: row.sharedCollectionName } : null,
   }))
 }
 

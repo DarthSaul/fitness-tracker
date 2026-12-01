@@ -71,7 +71,7 @@ Write a data migration script (see pattern below) that renames or merges the exi
 ## Common Duplicate Patterns to Watch For
 
 - Pluralization: "DB Pullover" vs "DB Pullovers" — pick one and stick to it
-- Word order: "Chest Supported 2-Arm DB Rows" vs "2-Arm Chest Supported DB Rows"
+- Word order: "DB Chest Supported 2-Arm Rows" vs "2-Arm Chest Supported DB Rows"
 - Abbreviation vs full: "BB Shrugs" vs "Barbell Shrugs"
 - "and" vs "or": "Cable and Band Pushdowns" vs "Cable or Band Pushdowns"
 - Slash variants: "Dips / Bench Dips" vs "Dips or Bench Dips"

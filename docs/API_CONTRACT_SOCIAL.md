@@ -234,7 +234,7 @@ interface Post {
   photos: { id: string; url: string; width: number; height: number }[]  // display order; [] if none
   photosExpireAt: string | null       // signed URLs stop working then — re-fetch; null if no photos
   reactions: { emoji: string; count: number; mine: boolean }[]  // most-used first; [] if none
-  workout: { programName: string | null } | null  // a shared workout; see "Sharing a workout"
+  workout: { programName: string | null, collectionName: string | null } | null  // a shared workout; see "Sharing a workout"
 }
 ```
 
@@ -268,11 +268,15 @@ interface Post {
   - **Limits:** 60 uploads per hour.
 - **Sharing a workout.**
   - **What it shows:** text only. Render `workout` as "<author name> completed
-    a workout from <programName>", or "<author name> completed a workout" when
-    `programName` is `null` (a standalone workout). `workout: null` means the
-    post shares nothing. The wording is the app's, so it can be localized.
+    a workout from <programName>" for a program workout, or "<author name>
+    completed a workout from <collectionName>" (e.g. "Strength on the Go") for
+    a standalone one. Exactly one of the two is set; if both are `null` (a
+    standalone share made by an older server build), fall back to "<author
+    name> completed a workout". `workout: null` means the post shares nothing.
+    The wording is the app's, so it can be localized. Older app builds ignore
+    `collectionName` and keep their wording.
   - **What it never shows:** sets, weights, notes, week/day or duration. Only
-    the program's name leaves the server.
+    the program's or collection's name leaves the server.
   - **Creating:** pass the session's id from `GET /api/history`. A `PROGRAM`
     row's id goes in `workoutSessionId`, a `STANDALONE` row's in
     `standaloneSessionId`, and never both. The text may be empty, and photos

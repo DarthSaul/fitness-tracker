@@ -2,12 +2,12 @@ defineRouteMeta({
   openAPI: {
     tags: ['Standalone Workouts'],
     summary: 'Get standalone workout by ID',
-    description: 'Returns the full detail of a single standalone workout, including groups (with the optional "Cardio" label), exercises, and sets.',
+    description: 'Returns the full detail of a single standalone workout, including its collection ({ slug, name }), groups (with the optional "Cardio" label), exercises, and sets. Any collection\'s workout can be fetched by id.',
     parameters: [
       { name: 'id', in: 'path', required: true, schema: { type: 'string' }, description: 'StandaloneWorkout CUID' },
     ],
     responses: {
-      200: { description: 'Full standalone workout with nested group/exercise/set structure' },
+      200: { description: 'Full standalone workout with collection { slug, name } and nested group/exercise/set structure' },
       400: { description: 'Missing workout ID' },
       401: { description: 'Unauthorized' },
       404: { description: 'Workout not found' },
@@ -30,6 +30,7 @@ export default defineEventHandler(async (event) => {
     const workout = await prisma.standaloneWorkout.findUnique({
       where: { id },
       include: {
+        collection: { select: { slug: true, name: true } },
         groups: {
           orderBy: { order: 'asc' },
           include: {

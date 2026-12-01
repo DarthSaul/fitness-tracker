@@ -59,6 +59,7 @@ describe('toPostPayloads', () => {
     photos,
     sharedWorkoutKind: null as 'PROGRAM' | 'STANDALONE' | null,
     sharedProgramName: null as string | null,
+    sharedCollectionName: null as string | null,
   })
   const expiresAt = '2026-09-30T12:15:00.000Z'
 
@@ -87,14 +88,17 @@ describe('toPostPayloads', () => {
     expect(theirs!.isMine).toBe(false)
   })
 
-  test('a shared workout becomes text-only data: the program name, or null for a standalone', async () => {
+  test('a shared workout becomes text-only data: the program name, or the collection name for a standalone', async () => {
     const posts = await toPostPayloads([
       { ...row('p1'), sharedWorkoutKind: 'PROGRAM', sharedProgramName: 'Arm Farm 2' },
-      { ...row('p2'), sharedWorkoutKind: 'STANDALONE', sharedProgramName: null },
+      { ...row('p2'), sharedWorkoutKind: 'STANDALONE', sharedCollectionName: 'Strength on the Go' },
+      // Shared by the previous deploy, after the migration's backfill ran.
+      { ...row('p3'), sharedWorkoutKind: 'STANDALONE' },
     ], 'viewer')
 
-    expect(posts[0]!.workout).toEqual({ programName: 'Arm Farm 2' })
-    expect(posts[1]!.workout).toEqual({ programName: null })
+    expect(posts[0]!.workout).toEqual({ programName: 'Arm Farm 2', collectionName: null })
+    expect(posts[1]!.workout).toEqual({ programName: null, collectionName: 'Strength on the Go' })
+    expect(posts[2]!.workout).toEqual({ programName: null, collectionName: null })
   })
 
   test('signs every photo on the page in ONE storage call, keeping each post\'s position order', async () => {
@@ -157,7 +161,7 @@ describe('toPostPayloads', () => {
   })
 
   test('postSelect reads only the share snapshot, never the session (no extra queries, no session data)', () => {
-    expect(postSelect).toMatchObject({ sharedWorkoutKind: true, sharedProgramName: true })
+    expect(postSelect).toMatchObject({ sharedWorkoutKind: true, sharedProgramName: true, sharedCollectionName: true })
     for (const key of ['workoutSession', 'standaloneSession', 'workoutSessionId', 'standaloneSessionId']) {
       expect(postSelect).not.toHaveProperty(key)
     }

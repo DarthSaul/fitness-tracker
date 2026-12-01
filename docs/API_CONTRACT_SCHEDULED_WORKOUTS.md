@@ -77,10 +77,15 @@ The calendar form adds `standaloneWorkout` to each row, so a standalone row
 can be labelled without another request:
 
 ```jsonc
-"standaloneWorkout": { "id": "cm…", "name": "Arms Only", "category": "Arms" } // null on a program day
+"standaloneWorkout": {
+  "id": "cm…", "name": "Arms Only", "category": "Arms",
+  "collection": { "slug": "strength-on-the-go", "name": "Strength on the Go" }
+} // null on a program day
 ```
 
-`name` can be `null`, so have a fallback label ready.
+`name` can be `null`, so have a fallback label ready. `collection` is the
+workout's standalone collection (see `API_CONTRACT_STANDALONE_COLLECTIONS.md`);
+use its `name` rather than hardcoding "Strength on the Go".
 
 ## Unschedule: `DELETE /api/scheduled-workouts/:id`
 

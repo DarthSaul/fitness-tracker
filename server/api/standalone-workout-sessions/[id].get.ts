@@ -2,7 +2,7 @@ defineRouteMeta({
   openAPI: {
     tags: ['Standalone Workout Sessions'],
     summary: 'Get a standalone workout session by ID',
-    description: 'Returns a standalone workout session with its completed sets and the full workout template (groups → exercises → sets). Works for both in-progress and completed sessions.',
+    description: 'Returns a standalone workout session with its completed sets and the full workout template (its collection { slug, name }, then groups → exercises → sets). Works for both in-progress and completed sessions.',
     parameters: [
       { name: 'id', in: 'path', required: true, schema: { type: 'string' }, description: 'StandaloneWorkoutSession CUID' },
     ],
@@ -31,6 +31,7 @@ export default defineEventHandler(async (event) => {
         completedSets: true,
         standaloneWorkout: {
           include: {
+            collection: { select: { slug: true, name: true } },
             groups: {
               orderBy: { order: 'asc' },
               include: {

@@ -7,8 +7,8 @@ defineRouteMeta({
     description:
       "Creates a post by the authenticated user: `{ body?, photoIds?, workoutSessionId? | standaloneSessionId? }`. "
       + 'Up to 4 photos uploaded via POST /api/post-photos, attached in the given order. At most one of the caller\'s own '
-      + 'COMPLETED workouts (ids from GET /api/history) may be shared, once per workout; only its program name is ever '
-      + 'shown. Text may be empty only when there is a photo or a shared workout. '
+      + 'COMPLETED workouts (ids from GET /api/history) may be shared, once per workout; only its program name (or, for a '
+      + 'standalone workout, its collection name) is ever shown. Text may be empty only when there is a photo or a shared workout. '
       + "Who can see it follows the author's profile visibility (PUBLIC: anyone not blocked; PRIVATE: accepted "
       + 'followers). Rate-limited to 30 posts per hour per user.',
     responses: {
@@ -23,7 +23,8 @@ defineRouteMeta({
 })
 
 /**
- * The post's share snapshot, once the session is confirmed as the caller's own
+ * The post's share snapshot (program name, or a standalone workout's
+ * collection name), once the session is confirmed as the caller's own
  * and COMPLETED. Someone else's session is the same 404 as a missing one.
  * @throws {H3Error} 404, 409
  */
@@ -41,10 +42,18 @@ async function shareColumns(tx: Prisma.TransactionClient, share: WorkoutShareInp
     return { sharedWorkoutKind: share.kind, sharedProgramName: session.userProgram.program.name, workoutSessionId: share.sessionId }
   }
 
-  const session = await tx.standaloneWorkoutSession.findUnique({ where: { id: share.sessionId }, select: { userId: true, status: true } })
+  const session = await tx.standaloneWorkoutSession.findUnique({
+    where: { id: share.sessionId },
+    select: { userId: true, status: true, standaloneWorkout: { select: { collection: { select: { name: true } } } } },
+  })
   if (!session || session.userId !== userId) throw notFound()
   if (session.status !== 'COMPLETED') throw notCompleted()
-  return { sharedWorkoutKind: share.kind, sharedProgramName: null, standaloneSessionId: share.sessionId }
+  return {
+    sharedWorkoutKind: share.kind,
+    sharedProgramName: null,
+    sharedCollectionName: session.standaloneWorkout.collection.name,
+    standaloneSessionId: share.sessionId,
+  }
 }
 
 export default defineEventHandler(async (event): Promise<PostPayload> => {

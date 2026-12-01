@@ -83,6 +83,30 @@ defineRouteMeta({
 								],
 								example: null,
 							},
+							// Catalog details. Returned by GET /api/exercises; other routes that
+							// embed an Exercise may omit them.
+							muscleFocus: {
+								type: 'array',
+								description: 'Primary muscles, most-targeted first',
+								items: { type: 'string', enum: ['CHEST', 'SHOULDERS', 'TRICEPS', 'BICEPS', 'FOREARMS', 'LATS', 'UPPER_BACK', 'TRAPS', 'LOWER_BACK', 'ABS', 'OBLIQUES', 'GLUTES', 'QUADS', 'HAMSTRINGS', 'ADDUCTORS', 'CALVES'] },
+								example: ['QUADS', 'GLUTES'],
+							},
+							equipment: {
+								type: 'array',
+								description: 'Every implement the exercise names or needs; an "X or Y" name lists both',
+								items: { type: 'string', enum: ['BARBELL', 'EZ_BAR', 'DUMBBELL', 'KETTLEBELL', 'CABLE', 'BAND', 'WEIGHT_PLATE', 'BODYWEIGHT', 'BENCH', 'PULL_UP_BAR', 'DIP_STATION', 'HYPEREXTENSION_BENCH', 'AB_WHEEL'] },
+								example: ['BARBELL'],
+							},
+							movementPattern: {
+								type: ['string', 'null'],
+								enum: ['SQUAT', 'HINGE', 'LUNGE', 'HORIZONTAL_PUSH', 'VERTICAL_PUSH', 'HORIZONTAL_PULL', 'VERTICAL_PULL', 'CARRY', 'CORE', 'ISOLATION', null],
+								example: 'SQUAT',
+							},
+							measuredBy: {
+								type: 'string',
+								enum: ['REPS', 'TIME', 'DISTANCE'],
+								example: 'REPS',
+							},
 						},
 					},
 					ExerciseInfo: {
