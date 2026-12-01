@@ -168,9 +168,16 @@ its collection's name the same way a program share snapshots the program's.
   **not yet required** for them, because production's previous deploy creates
   STANDALONE shares without it (expand/contract). Such a share reads as
   `collectionName: null`, and apps fall back to "completed a workout".
-- **Contract step, after the deploy is live:** re-run the backfill, then make
-  the STANDALONE branch of `Post_workout_share_check` require
-  `"sharedCollectionName" IS NOT NULL`.
+- **Requiring the name: on hold (2026-12-01).** The deploy is live and the
+  server sets the name on every STANDALONE share, so the STANDALONE branch of
+  `Post_workout_share_check` *could* require
+  `"sharedCollectionName" IS NOT NULL` (re-run the backfill first). It waits
+  for the custom-workout design. The likely shape is that a custom workout is
+  its own share kind, sharing its own name rather than "from <collection>",
+  with its own CHECK branch; then requiring the name here is safe. If custom
+  workouts instead become collection-less standalone workouts, the name must
+  stay optional. Until this is decided, clients keep the `collectionName: null`
+  fallback.
 - **Rejected alternative:** reusing `sharedProgramName`. It breaks the
   existing CHECK, and released apps would start rendering "completed a workout
   from Strength on the Go" with no app update.

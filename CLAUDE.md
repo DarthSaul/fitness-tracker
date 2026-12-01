@@ -529,11 +529,13 @@ workouts are always private to their owner.**
 - [ ] Scheduled cleanup of unattached photos. Today they're swept only when
       the same user uploads again.
 - [ ] Web client social UI
-- [ ] `Post.sharedCollectionName` contract step, once the collections deploy is
-      live: re-run the backfill in
-      `20261130140000_post_shared_collection_name`, then require the name in
-      the STANDALONE branch of `Post_workout_share_check`
-      (`SPEC-workout-shares.md`, amendment).
+- [ ] **On hold until custom workouts are designed:** whether to require
+      `Post.sharedCollectionName` in the STANDALONE branch of
+      `Post_workout_share_check`. The collections deploy is live (#163,
+      2026-12-01) and the server sets the name on every share, so requiring
+      it is safe. It waits because a custom workout may not belong to a
+      collection; see `SPEC-workout-shares.md`, amendment. Until then
+      clients keep handling `collectionName: null`.
 
 ### Notifications — API (in progress)
 
