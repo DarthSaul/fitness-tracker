@@ -11,6 +11,9 @@ const mockFindDay = (prisma as typeof prisma).programDay.findFirst as ReturnType
 const mockCreate = vi.fn()
 ;(prisma as unknown as { scheduledWorkout: Record<string, unknown> }).scheduledWorkout.create = mockCreate
 const mockReadBody = readBody as ReturnType<typeof vi.fn>
+// The insert runs in a transaction; run the callback against the global mock.
+const mockTransaction = prisma.$transaction as ReturnType<typeof vi.fn>
+const mockLock = prisma.$queryRaw as ReturnType<typeof vi.fn>
 
 const validBody = { userProgramId: 'up1', weekNumber: 2, dayNumber: 3, scheduledDate: '2026-10-08' }
 const mockCreated = {
@@ -34,6 +37,7 @@ describe('POST /api/scheduled-workouts', () => {
     mockFindUserProgram.mockResolvedValue({ userId: 'user001', programId: 'prog1' })
     mockFindDay.mockResolvedValue({ id: 'day1' })
     mockCreate.mockResolvedValue(mockCreated)
+    mockTransaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(prisma))
   })
 
   test('schedules the day and responds 201 with the new row', async () => {
@@ -166,12 +170,11 @@ describe('POST /api/scheduled-workouts', () => {
   })
 
   describe('a standalone workout', () => {
-    const mockFindStandalone = (prisma as typeof prisma).standaloneWorkout.findUnique as ReturnType<typeof vi.fn>
     const standaloneBody = { standaloneWorkoutId: 'sa1', scheduledDate: '2026-10-08' }
     const standaloneCreated = { id: 'sw2', userId: 'user001', standaloneWorkoutId: 'sa1', scheduledDate: new Date('2026-10-08') }
 
     beforeEach(() => {
-      mockFindStandalone.mockResolvedValue({ id: 'sa1' })
+      mockLock.mockResolvedValue([{ id: 'sa1' }])
       mockCreate.mockResolvedValue(standaloneCreated)
     })
 
@@ -180,7 +183,8 @@ describe('POST /api/scheduled-workouts', () => {
 
       expect(await result).toEqual({ scheduledWorkout: standaloneCreated })
       expect(event.node.res.statusCode).toBe(201)
-      expect(mockFindStandalone).toHaveBeenCalledWith({ where: { id: 'sa1' }, select: { id: true } })
+      // Locked under the usable rule in the insert's transaction.
+      expect(mockLock.mock.calls[0]!.slice(1)).toEqual(['sa1', 'user001'])
       expect(mockCreate).toHaveBeenCalledWith({
         data: { userId: 'user001', standaloneWorkoutId: 'sa1', scheduledDate: new Date('2026-10-08') },
       })
@@ -209,14 +213,14 @@ describe('POST /api/scheduled-workouts', () => {
       const { result } = call({ ...standaloneBody, standaloneWorkoutId })
 
       await expect(result).rejects.toMatchObject({ statusCode: 400, statusMessage: 'standaloneWorkoutId must be a non-empty string' })
-      expect(mockFindStandalone).not.toHaveBeenCalled()
+      expect(mockLock).not.toHaveBeenCalled()
     })
 
     test('400 when scheduledDate is missing', async () => {
       const { result } = call({ standaloneWorkoutId: 'sa1' })
 
       await expect(result).rejects.toMatchObject({ statusCode: 400, statusMessage: 'standaloneWorkoutId and scheduledDate are required' })
-      expect(mockFindStandalone).not.toHaveBeenCalled()
+      expect(mockLock).not.toHaveBeenCalled()
     })
 
     test.each([
@@ -226,20 +230,30 @@ describe('POST /api/scheduled-workouts', () => {
       const { result } = call({ ...standaloneBody, scheduledDate })
 
       await expect(result).rejects.toMatchObject({ statusCode: 400, statusMessage: 'scheduledDate must be a valid date' })
-      expect(mockFindStandalone).not.toHaveBeenCalled()
+      expect(mockLock).not.toHaveBeenCalled()
     })
 
     test('404 when the standalone workout does not exist', async () => {
-      mockFindStandalone.mockResolvedValueOnce(null)
+      mockLock.mockResolvedValueOnce([])
       const { result } = call(standaloneBody)
 
       await expect(result).rejects.toMatchObject({ statusCode: 404, statusMessage: 'Standalone workout not found' })
       expect(mockCreate).not.toHaveBeenCalled()
     })
 
+    test('404, not 403, for another user\'s custom workout, or one archived by a concurrent edit', async () => {
+      // The visibility rule is in the lookup, so such a workout is not found.
+      mockLock.mockResolvedValueOnce([])
+      const { result } = call({ ...standaloneBody, standaloneWorkoutId: 'someone-elses' })
+
+      await expect(result).rejects.toMatchObject({ statusCode: 404 })
+      expect(mockLock.mock.calls[0]!.slice(1)).toEqual(['someone-elses', 'user001'])
+      expect(mockCreate).not.toHaveBeenCalled()
+    })
+
     test('500 with a structured log when looking up the standalone workout fails', async () => {
       const failure = new Error('connection reset')
-      mockFindStandalone.mockRejectedValueOnce(failure)
+      mockLock.mockRejectedValueOnce(failure)
       const { result } = call(standaloneBody)
 
       await expect(result).rejects.toMatchObject({ statusCode: 500, statusMessage: 'Failed to schedule workout' })

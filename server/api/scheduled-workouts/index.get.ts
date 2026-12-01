@@ -4,7 +4,7 @@ defineRouteMeta({
   openAPI: {
     tags: ['Scheduled Workouts'],
     summary: 'List scheduled workouts',
-    description: 'With userProgramId, returns that run\'s scheduled program days. Without it, returns everything the caller has scheduled, program days and Strength on the Go workouts, each with standaloneWorkout ({ id, name, category, collection { slug, name } }, null for a program day). Optionally filter by date range.',
+    description: 'With userProgramId, returns that run\'s scheduled program days. Without it, returns everything the caller has scheduled, program days and standalone workouts (curated or the caller\'s own custom ones), each with standaloneWorkout ({ id, name, category, origin, collection { slug, name } }, null for a program day; category and collection are null for a custom workout). Optionally filter by date range.',
     responses: {
       200: { description: 'Array of scheduled workouts' },
       400: { description: 'Invalid date params' },
@@ -73,7 +73,7 @@ export default defineEventHandler(async (event) => {
     const scheduledWorkouts = await prisma.scheduledWorkout.findMany({
       where,
       // The program-scoped listing keeps its original shape.
-      ...(userProgramId ? {} : { include: { standaloneWorkout: { select: { id: true, name: true, category: true, collection: { select: { slug: true, name: true } } } } } }),
+      ...(userProgramId ? {} : { include: { standaloneWorkout: { select: { id: true, name: true, category: true, origin: true, collection: { select: { slug: true, name: true } } } } } }),
       orderBy: { scheduledDate: 'asc' },
     })
 

@@ -4,8 +4,8 @@
  * Coverage strategy:
  *  - Happy path: returns full workout with nested groups -> exercises -> sets
  *  - Validation: 400 when id param is missing or whitespace only
- *  - Not found: 404 when findUnique returns null
- *  - Error propagation: 500 when findUnique rejects (non-H3 error), logs via
+ *  - Not found: 404 when findFirst returns null
+ *  - Error propagation: 500 when findFirst rejects (non-H3 error), logs via
  *    logger.error
  *  - H3 error pass-through: re-throws an H3 error without wrapping it as 500
  */
@@ -13,13 +13,13 @@ import { describe, test, expect, vi, beforeEach } from 'vitest'
 
 import handler from './[id].get'
 
-const mockFindUnique = (prisma as typeof prisma).standaloneWorkout.findUnique as ReturnType<typeof vi.fn>
+const mockFindFirst = (prisma as typeof prisma).standaloneWorkout.findFirst as ReturnType<typeof vi.fn>
 const mockGetRouterParam = getRouterParam as ReturnType<typeof vi.fn>
 const mockCreateError = createError as ReturnType<typeof vi.fn>
 
 function makeEvent(id = 'sw001') {
   mockGetRouterParam.mockReturnValue(id)
-  return { path: `/api/standalone-workouts/${id}`, context: {} }
+  return { path: `/api/standalone-workouts/${id}`, context: { userId: 'u1' } }
 }
 
 const mockWorkout = {
@@ -59,14 +59,14 @@ describe('GET /api/standalone-workouts/:id', () => {
   })
 
   test('returns full workout detail, with its collection, when found', async () => {
-    mockFindUnique.mockResolvedValueOnce(mockWorkout)
+    mockFindFirst.mockResolvedValueOnce(mockWorkout)
 
     const event = makeEvent('sw001')
-    const result = await (handler as (e: typeof event) => Promise<unknown>)(event)
+    const result = await (handler as unknown as (e: typeof event) => Promise<unknown>)(event)
 
     expect(result).toEqual(mockWorkout)
-    expect(mockFindUnique).toHaveBeenCalledWith({
-      where: { id: 'sw001' },
+    expect(mockFindFirst).toHaveBeenCalledWith({
+      where: { id: 'sw001', OR: [{ ownerId: null }, { ownerId: 'u1', archivedAt: null }] },
       include: {
         collection: { select: { slug: true, name: true } },
         groups: {
@@ -90,7 +90,7 @@ describe('GET /api/standalone-workouts/:id', () => {
     mockGetRouterParam.mockReturnValue(undefined)
 
     await expect(
-      (handler as (e: typeof event) => Promise<unknown>)(event),
+      (handler as unknown as (e: typeof event) => Promise<unknown>)(event),
     ).rejects.toMatchObject({ statusCode: 400, statusMessage: 'Missing workout ID' })
   })
 
@@ -99,27 +99,41 @@ describe('GET /api/standalone-workouts/:id', () => {
     const event = makeEvent('   ')
 
     await expect(
-      (handler as (e: typeof event) => Promise<unknown>)(event),
+      (handler as unknown as (e: typeof event) => Promise<unknown>)(event),
     ).rejects.toMatchObject({ statusCode: 400, statusMessage: 'Missing workout ID' })
   })
 
   test('throws 404 when workout not found', async () => {
-    mockFindUnique.mockResolvedValueOnce(null)
+    mockFindFirst.mockResolvedValueOnce(null)
 
     const event = makeEvent('sw999')
     await expect(
-      (handler as (e: typeof event) => Promise<unknown>)(event),
+      (handler as unknown as (e: typeof event) => Promise<unknown>)(event),
     ).rejects.toMatchObject({ statusCode: 404, statusMessage: 'Workout not found' })
   })
 
-  test('throws 500 and logs when findUnique rejects', async () => {
+  test('another user\'s workout, or the caller\'s archived one, is 404, not 403', async () => {
+    // The visibility rule is in the query, so such a workout is simply not found.
+    mockFindFirst.mockResolvedValueOnce(null)
+
+    const event = makeEvent('someone-elses')
+    await expect(
+      (handler as unknown as (e: typeof event) => Promise<unknown>)(event),
+    ).rejects.toMatchObject({ statusCode: 404 })
+    expect(mockFindFirst.mock.calls[0]![0].where).toEqual({
+      id: 'someone-elses',
+      OR: [{ ownerId: null }, { ownerId: 'u1', archivedAt: null }],
+    })
+  })
+
+  test('throws 500 and logs when findFirst rejects', async () => {
     const dbError = new Error('database timeout')
-    mockFindUnique.mockRejectedValueOnce(dbError)
+    mockFindFirst.mockRejectedValueOnce(dbError)
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const event = makeEvent('sw001')
     await expect(
-      (handler as (e: typeof event) => Promise<unknown>)(event),
+      (handler as unknown as (e: typeof event) => Promise<unknown>)(event),
     ).rejects.toMatchObject({ statusCode: 500, statusMessage: 'Failed to fetch standalone workout' })
 
     expect(logger.error).toHaveBeenCalledWith(
@@ -133,10 +147,10 @@ describe('GET /api/standalone-workouts/:id', () => {
     const h3Error = new Error('Workout not found') as Error & { statusCode: number; statusMessage: string }
     h3Error.statusCode = 404
     h3Error.statusMessage = 'Workout not found'
-    mockFindUnique.mockRejectedValueOnce(h3Error)
+    mockFindFirst.mockRejectedValueOnce(h3Error)
 
     const event = makeEvent('sw999')
-    const thrown = await (handler as (e: typeof event) => Promise<unknown>)(event).catch((e: unknown) => e) as { statusCode: number; statusMessage: string }
+    const thrown = await (handler as unknown as (e: typeof event) => Promise<unknown>)(event).catch((e: unknown) => e) as { statusCode: number; statusMessage: string }
 
     expect(thrown.statusCode).toBe(404)
     expect(thrown.statusMessage).toBe('Workout not found')

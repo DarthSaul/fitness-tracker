@@ -72,7 +72,7 @@ describe('GET /api/standalone-workout-sessions/history', () => {
       include: {
         _count: { select: { completedSets: true } },
         standaloneWorkout: {
-          select: { id: true, category: true, order: true, name: true, collection: { select: { slug: true, name: true } } },
+          select: { id: true, category: true, order: true, name: true, origin: true, collection: { select: { slug: true, name: true } } },
         },
       },
     })

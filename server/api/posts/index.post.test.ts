@@ -199,6 +199,19 @@ describe('POST /api/posts', () => {
       expect(result.workout).toEqual({ programName: null, collectionName: 'Strength on the Go' })
     })
 
+    test('a custom workout\'s session snapshots no name at all: its name is the user\'s own workout data', async () => {
+      mockReadBody.mockResolvedValueOnce({ body: '', standaloneSessionId: 'x2' })
+      mockFindStandalone.mockResolvedValueOnce({ userId: 'ca', status: 'COMPLETED', standaloneWorkout: { collection: null } })
+      mockFindUnique.mockResolvedValueOnce(row({ body: '', sharedWorkoutKind: 'STANDALONE', sharedCollectionName: null }))
+
+      const result = await call(makeEvent())
+
+      expect(mockCreate.mock.calls[0]![0].data).toEqual({
+        authorId: 'ca', body: '', sharedWorkoutKind: 'STANDALONE', sharedProgramName: null, sharedCollectionName: null, standaloneSessionId: 'x2',
+      })
+      expect(result.workout).toEqual({ programName: null, collectionName: null })
+    })
+
     test('a share can carry photos too', async () => {
       mockReadBody.mockResolvedValueOnce({ photoIds: ['ph1'], workoutSessionId: 's1' })
       mockFindSession.mockResolvedValueOnce(programSession())

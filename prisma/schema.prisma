@@ -223,6 +223,7 @@ model User {
   workoutSessions           WorkoutSession[]
   standaloneWorkoutSessions StandaloneWorkoutSession[]
   scheduledWorkouts         ScheduledWorkout[]
+  standaloneWorkouts        StandaloneWorkout[]
   feedback                  Feedback[]
   userExerciseNotes         UserExerciseNote[]
   refreshTokens             RefreshToken[]
@@ -629,21 +630,38 @@ model StandaloneCollection {
   workouts StandaloneWorkout[]
 }
 
+// A workout is CURATED (in a collection, no owner) or user-owned ("My
+// Workouts": an owner and a name, no collection/category/order). Raw CHECK
+// "StandaloneWorkout_curated_or_owned" enforces the split. An owned workout
+// that has sessions is never deleted or edited in place: it gets archivedAt,
+// so the sessions keep the exact template they were logged against.
 model StandaloneWorkout {
-  id           String   @id @default(cuid())
-  collectionId String
-  category     String
-  order        Int
+  id           String                  @id @default(cuid())
+  collectionId String?
+  category     String?
+  order        Int?
+  ownerId      String?
+  origin       StandaloneWorkoutOrigin @default(CURATED)
   name         String?
   description  String?
-  createdAt    DateTime @default(now())
+  archivedAt   DateTime?
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @default(now()) @updatedAt
 
-  collection        StandaloneCollection       @relation(fields: [collectionId], references: [id])
+  collection        StandaloneCollection?      @relation(fields: [collectionId], references: [id], onDelete: Restrict)
+  owner             User?                      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   groups            StandaloneWorkoutGroup[]
   sessions          StandaloneWorkoutSession[]
   scheduledWorkouts ScheduledWorkout[]
 
   @@unique([collectionId, category, order])
+  @@index([ownerId])
+}
+
+enum StandaloneWorkoutOrigin {
+  CURATED
+  USER
+  AI
 }
 
 model StandaloneWorkoutGroup {
