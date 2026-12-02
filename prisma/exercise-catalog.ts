@@ -16,6 +16,7 @@
  * the seed needs an entry here: `exercise-catalog.test.ts` fails without one.
  */
 import { Equipment as E, MeasuredBy as U, MovementPattern as P, MuscleGroup as M } from '@prisma/client'
+import { slugify } from '../shared/utils/slug'
 
 export interface ExerciseDetails {
   description: string
@@ -234,6 +235,13 @@ export const EXERCISE_DETAILS: Record<string, ExerciseDetails> = {
     movementPattern: P.HORIZONTAL_PULL,
     measuredBy: U.REPS,
   },
+  'KB Renegade Rows': {
+    description: 'From a high plank with each hand on a kettlebell and your feet wide, row one bell to your hip while pressing the other into the floor, then alternate. Keep your hips square to the floor.',
+    muscleFocus: [M.LATS, M.UPPER_BACK, M.ABS],
+    equipment: [E.KETTLEBELL],
+    movementPattern: P.HORIZONTAL_PULL,
+    measuredBy: U.REPS,
+  },
   'Barbell Shrugs': {
     description: 'Hold a barbell at arm\'s length and shrug your shoulders straight up toward your ears, pausing at the top. Don\'t roll the shoulders.',
     muscleFocus: [M.TRAPS],
@@ -332,6 +340,13 @@ export const EXERCISE_DETAILS: Record<string, ExerciseDetails> = {
     muscleFocus: [M.BICEPS, M.SHOULDERS],
     equipment: [E.DUMBBELL],
     movementPattern: P.VERTICAL_PUSH,
+    measuredBy: U.REPS,
+  },
+  'KB Goblet Curls': {
+    description: 'Hold one kettlebell by the horns at arm\'s length, curl it to your chest with your elbows pinned to your sides, then lower it under control.',
+    muscleFocus: [M.BICEPS, M.FOREARMS],
+    equipment: [E.KETTLEBELL],
+    movementPattern: P.ISOLATION,
     measuredBy: U.REPS,
   },
 
@@ -652,6 +667,72 @@ export const EXERCISE_DETAILS: Record<string, ExerciseDetails> = {
     movementPattern: P.CORE,
     measuredBy: U.TIME,
   },
+  'Bodyweight Reverse Crunch': {
+    description: 'Lie on your back with your knees bent over your hips and curl your pelvis off the floor, drawing your knees toward your chest. Lower slowly without swinging your legs.',
+    muscleFocus: [M.ABS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+  'Bodyweight Sit-Up': {
+    description: 'Lie on your back with your knees bent and feet flat, and curl your torso all the way up until your chest is over your thighs, then lower under control.',
+    muscleFocus: [M.ABS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+  'Bodyweight V-Up': {
+    description: 'Lie flat with your arms overhead, then raise your straight legs and torso together, reaching your hands toward your feet and balancing on your hips. Lower both back down under control.',
+    muscleFocus: [M.ABS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+}
+
+/**
+ * The core exercise catalog for the workout core-circuit feature
+ * (`isCore = true`). Canonical: every seed run converges the flag to exactly
+ * these names, unflagging (or deleting, if unreferenced) any other core row.
+ * Core exercises appear only in `GET /api/exercises/core`;
+ * `GET /api/exercises` excludes them.
+ */
+export const CORE_EXERCISES: readonly string[] = [
+  'Plank',
+  'Hanging Leg Raise',
+  'Cable Crunch',
+  'Russian Twist',
+  'Ab Wheel Rollout',
+  'Dead Bug',
+  'Bicycle Crunch',
+  'Mountain Climber',
+  'Bodyweight Reverse Crunch',
+  'Bodyweight Sit-Up',
+  'Bodyweight V-Up',
+]
+
+/**
+ * Regular (non-core) exercises the catalog holds but no program or
+ * standalone workout uses yet, so nothing else would create their rows. The
+ * seed upserts them directly.
+ *
+ * `scripts/catalog/create-missing-catalog-exercises.ts` creates any row from
+ * this list or CORE_EXERCISES that an existing database lacks, without
+ * running the seed. Exercise media is filed under each row's write-once
+ * slug, so renaming one after its row exists does not move its media. A name
+ * can stay here after a workout starts using it.
+ */
+export const CATALOG_ONLY_EXERCISES: readonly string[] = [
+  'KB Renegade Rows',
+  'KB Goblet Curls',
+]
+
+/**
+ * Everything needed to create an exercise's row: name, a slug derived once
+ * by `slugify`, the core flag from CORE_EXERCISES, and its catalog details.
+ */
+export function catalogRowData(name: string): { name: string, slug: string, isCore: boolean } & Partial<ExerciseDetails> {
+  return { name, slug: slugify(name), isCore: CORE_EXERCISES.includes(name), ...exerciseDetails(name) }
 }
 
 /**

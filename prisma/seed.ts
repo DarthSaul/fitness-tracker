@@ -1,6 +1,6 @@
 import { PrismaClient, ExerciseGroupType } from '@prisma/client';
 import { slugify } from '../shared/utils/slug';
-import { exerciseDetails } from './exercise-catalog';
+import { CATALOG_ONLY_EXERCISES, CORE_EXERCISES, exerciseDetails } from './exercise-catalog';
 import { STRENGTH_ON_THE_GO_SLUG } from '../shared/utils/standalone-collections';
 
 const prisma = new PrismaClient();
@@ -8798,19 +8798,10 @@ async function main(): Promise<void> {
 	}
 	console.log(`Upserted ${exerciseNames.size} exercises\n`);
 
-	// Core exercise catalog for the workout core-circuit feature. This list is
-	// canonical: re-runs converge the catalog to exactly these names.
-	// update sets isCore so a name already seeded by a program gets flagged too.
-	const CORE_EXERCISES = [
-		'Plank',
-		'Hanging Leg Raise',
-		'Cable Crunch',
-		'Russian Twist',
-		'Ab Wheel Rollout',
-		'Dead Bug',
-		'Bicycle Crunch',
-		'Mountain Climber',
-	];
+	// Core exercise catalog for the workout core-circuit feature
+	// (CORE_EXERCISES in exercise-catalog.ts). The list is canonical: re-runs
+	// converge the catalog to exactly these names. update sets isCore so a name
+	// already seeded by a program gets flagged too.
 	for (const name of CORE_EXERCISES) {
 		await prisma.exercise.upsert({
 			where: { name },
@@ -8821,7 +8812,7 @@ async function main(): Promise<void> {
 	// Converge: exercises flagged core by earlier seed versions but no longer in
 	// the catalog are deleted when unreferenced, otherwise just unflagged.
 	const staleCore = await prisma.exercise.findMany({
-		where: { isCore: true, name: { notIn: CORE_EXERCISES } },
+		where: { isCore: true, name: { notIn: [...CORE_EXERCISES] } },
 		include: {
 			_count: {
 				select: {
@@ -8848,6 +8839,17 @@ async function main(): Promise<void> {
 	console.log(
 		`Upserted ${CORE_EXERCISES.length} core exercises (${staleCore.length} stale removed/unflagged)\n`,
 	);
+
+	// Catalog exercises no workout uses yet (e.g. ones with purchased demo
+	// clips). Nothing above creates them, so upsert them here.
+	for (const name of CATALOG_ONLY_EXERCISES) {
+		await prisma.exercise.upsert({
+			where: { name },
+			update: { ...exerciseDetails(name), ...(EXERCISE_MEDIA[name] ?? {}) },
+			create: { name, slug: slugify(name), ...exerciseDetails(name), ...(EXERCISE_MEDIA[name] ?? {}) },
+		});
+	}
+	console.log(`Upserted ${CATALOG_ONLY_EXERCISES.length} catalog-only exercises\n`);
 
 	// Seed each program
 	console.log('Seeding Brick House...');

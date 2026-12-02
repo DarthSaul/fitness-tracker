@@ -95,3 +95,10 @@ JSON cannot carry comments, so this section is the pointer that explains why
 `media-manifest.json` looks incomplete on its own.
 
 Pipeline: `pnpm media:normalize` → `pnpm media:upload` → `pnpm media:attach`.
+
+A clip can only be attached to an existing `Exercise` row, since its storage
+keys are filed under the row's write-once slug. For a clip whose exercise no
+program or standalone workout uses yet, add a catalog entry in
+`prisma/exercise-catalog.ts` and add the name to `CATALOG_ONLY_EXERCISES`
+there, or to `CORE_EXERCISES` for a core-circuit exercise. Then create the row with `pnpm catalog:create-missing` (dry run; `-- --apply`
+writes). Settle the name before that runs: the slug can't change afterwards.

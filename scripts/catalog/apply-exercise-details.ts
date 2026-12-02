@@ -70,7 +70,7 @@ async function main(): Promise<void> {
     for (const name of uncatalogued) console.log(`  ? ${name}`)
   }
   if (notInDb.length) {
-    console.log(`\n${notInDb.length} catalog entries with no row (the seed creates them):`)
+    console.log(`\n${notInDb.length} catalog entries with no row (the seed creates them; for the core and catalog-only lists so does pnpm catalog:create-missing):`)
     for (const name of notInDb) console.log(`  - ${name}`)
   }
 
