@@ -2,7 +2,7 @@ defineRouteMeta({
   openAPI: {
     tags: ['Standalone Workout Sessions'],
     summary: 'Delete (abandon) a standalone workout session',
-    description: 'Deletes the user\'s standalone workout session and its completed sets. Typically used to abandon an in-progress session.',
+    description: 'Deletes the user\'s standalone workout session and its completed sets. Typically used to abandon an in-progress session. For a freestyle session whose workout is still a draft (in progress, or finished with keep=false), the draft workout is deleted too; a kept freestyle workout stays in My Workouts.',
     parameters: [
       { name: 'id', in: 'path', required: true, schema: { type: 'string' }, description: 'StandaloneWorkoutSession CUID' },
     ],
@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
   try {
     const session = await prisma.standaloneWorkoutSession.findUnique({
       where: { id },
-      select: { id: true, userId: true },
+      select: { id: true, userId: true, standaloneWorkoutId: true, standaloneWorkout: { select: { isDraft: true } } },
     })
 
     if (!session) {
@@ -36,6 +36,17 @@ export default defineEventHandler(async (event) => {
 
     if (session.userId !== userId) {
       throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+    }
+
+    if (session.standaloneWorkout.isDraft) {
+      // A freestyle session's draft exists only for it, so it goes too (in
+      // progress, or finished with keep=false). Deleting the workout cascades
+      // to the session and everything logged. Conditional on isDraft, so a
+      // draft kept by a concurrent finish survives and only the session goes.
+      const { count } = await prisma.standaloneWorkout.deleteMany({
+        where: { id: session.standaloneWorkoutId, ownerId: userId, isDraft: true },
+      })
+      if (count > 0) return { success: true }
     }
 
     await prisma.standaloneWorkoutSession.delete({ where: { id } })

@@ -2,7 +2,7 @@ defineRouteMeta({
   openAPI: {
     tags: ['Standalone Workout Sessions'],
     summary: 'Get a standalone workout session by ID',
-    description: 'Returns a standalone workout session with its completed sets and the full workout template (its collection { slug, name }, then groups → exercises → sets). Works for both in-progress and completed sessions.',
+    description: 'Returns a standalone workout session with its completed sets and the full workout template (its collection { slug, name }, then groups → exercises → sets). Works for both in-progress and completed sessions. workout.isDraft is true while a freestyle session\'s workout is being built. The freestyle routes return this same shape.',
     parameters: [
       { name: 'id', in: 'path', required: true, schema: { type: 'string' }, description: 'StandaloneWorkoutSession CUID' },
     ],
@@ -25,40 +25,17 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    const session = await prisma.standaloneWorkoutSession.findUnique({
-      where: { id },
-      include: {
-        completedSets: true,
-        standaloneWorkout: {
-          include: {
-            collection: { select: { slug: true, name: true } },
-            groups: {
-              orderBy: { order: 'asc' },
-              include: {
-                exercises: {
-                  orderBy: { order: 'asc' },
-                  include: {
-                    exercise: { select: { id: true, name: true, description: true } },
-                    sets: { orderBy: { setNumber: 'asc' } },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    })
+    const detail = await loadStandaloneSessionDetail(prisma, id)
 
-    if (!session) {
+    if (!detail) {
       throw createError({ statusCode: 404, statusMessage: 'Session not found' })
     }
 
-    if (session.userId !== userId) {
+    if (detail.session.userId !== userId) {
       throw createError({ statusCode: 404, statusMessage: 'Not Found' })
     }
 
-    const { standaloneWorkout, ...sessionData } = session
-    return { session: sessionData, workout: standaloneWorkout }
+    return detail
   } catch (error) {
     if ((error as { statusCode?: number }).statusCode) throw error
     ;(event.context.logger ?? logger).error({ err: error, route: 'GET /api/standalone-workout-sessions/:id' }, '[GET /api/standalone-workout-sessions/:id] Failed to fetch session')

@@ -28,6 +28,12 @@
 //   CHECK ("actorId" IS NULL OR "actorId" <> "recipientId");
 //   ALTER TABLE "User" ADD CONSTRAINT "User_workoutReminderMinute_range"
 //   CHECK ("workoutReminderMinute" BETWEEN 0 AND 1439);
+//
+// Note on freestyle drafts (also raw SQL; docs/API_CONTRACT_CUSTOM_WORKOUTS.md § Freestyle):
+//   ALTER TABLE "StandaloneWorkout" ADD CONSTRAINT "StandaloneWorkout_draft_is_owned"
+//   CHECK (NOT "isDraft" OR "ownerId" IS NOT NULL);
+//   CREATE UNIQUE INDEX "StandaloneWorkout_ownerId_open_draft_key"
+//   ON "StandaloneWorkout" ("ownerId") WHERE "isDraft" AND "archivedAt" IS NULL;
 
 generator client {
   provider = "prisma-client-js"
@@ -645,6 +651,9 @@ model StandaloneWorkout {
   name         String?
   description  String?
   archivedAt   DateTime?
+  // A freestyle session's workout while it is being built: owned, with
+  // exactly one session, and invisible outside it (usableStandaloneWorkout).
+  isDraft      Boolean                 @default(false)
   createdAt    DateTime                @default(now())
   updatedAt    DateTime                @default(now()) @updatedAt
 

@@ -25,13 +25,15 @@ export const CUSTOM_WORKOUT_LIMITS = {
 
 /**
  * The one visibility rule for a standalone workout id: curated, or owned by
- * the caller and not archived. Use it in the `where` of every lookup that
- * reads or accepts a standaloneWorkoutId, so another user's workout is simply
- * not found (404, never 403). Archived workouts stay readable only through
- * the caller's own sessions, which embed the template.
+ * the caller, not archived and not a freestyle draft. Use it in the `where` of
+ * every lookup that reads or accepts a standaloneWorkoutId, so another user's
+ * workout is simply not found (404, never 403). Archived workouts stay
+ * readable only through the caller's own sessions, which embed the template.
+ * A draft is reachable only through its one session (the freestyle routes),
+ * so it can't be fetched, scheduled or given a second session.
  */
 export function usableStandaloneWorkout(userId: string): Prisma.StandaloneWorkoutWhereInput {
-  return { OR: [{ ownerId: null }, { ownerId: userId, archivedAt: null }] }
+  return { OR: [{ ownerId: null }, { ownerId: userId, archivedAt: null, isDraft: false }] }
 }
 
 /**
@@ -53,7 +55,7 @@ export async function lockUsableStandaloneWorkout(
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "StandaloneWorkout"
     WHERE "id" = ${id}
-      AND ("ownerId" IS NULL OR ("ownerId" = ${userId} AND "archivedAt" IS NULL))
+      AND ("ownerId" IS NULL OR ("ownerId" = ${userId} AND "archivedAt" IS NULL AND NOT "isDraft"))
     FOR SHARE`
   return rows.length > 0
 }
@@ -74,6 +76,47 @@ export const standaloneWorkoutDetailInclude = {
     },
   },
 } satisfies Prisma.StandaloneWorkoutInclude
+
+/**
+ * A session with its completed sets and the workout template it was logged
+ * against: GET /api/standalone-workout-sessions/:id and every freestyle
+ * response.
+ */
+export const standaloneSessionDetailInclude = {
+  completedSets: true,
+  standaloneWorkout: {
+    include: {
+      collection: { select: { slug: true, name: true } },
+      groups: {
+        orderBy: { order: 'asc' },
+        include: {
+          exercises: {
+            orderBy: { order: 'asc' },
+            include: {
+              exercise: { select: { id: true, name: true, description: true } },
+              sets: { orderBy: { setNumber: 'asc' } },
+            },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.StandaloneWorkoutSessionInclude
+
+/**
+ * Loads a session as `{ session, workout }`, the GET
+ * /api/standalone-workout-sessions/:id shape, or null when it doesn't exist.
+ * The caller checks ownership (session.userId).
+ */
+export async function loadStandaloneSessionDetail(
+  db: Pick<Prisma.TransactionClient, 'standaloneWorkoutSession'>,
+  id: string,
+) {
+  const row = await db.standaloneWorkoutSession.findUnique({ where: { id }, include: standaloneSessionDetailInclude })
+  if (!row) return null
+  const { standaloneWorkout, ...session } = row
+  return { session, workout: standaloneWorkout }
+}
 
 export interface CustomWorkoutSet {
   reps: number | null
@@ -191,7 +234,15 @@ export async function assertCatalogExercises(
   db: Pick<Prisma.TransactionClient, 'exercise'>,
   input: CustomWorkoutInput,
 ): Promise<void> {
-  const ids = [...new Set(input.groups.flatMap((g) => g.exercises.map((e) => e.exerciseId)))]
+  await assertCatalogExerciseIds(db, input.groups.flatMap((g) => g.exercises.map((e) => e.exerciseId)))
+}
+
+/** assertCatalogExercises for a bare list of ids (freestyle adds one at a time). */
+export async function assertCatalogExerciseIds(
+  db: Pick<Prisma.TransactionClient, 'exercise'>,
+  exerciseIds: string[],
+): Promise<void> {
+  const ids = [...new Set(exerciseIds)]
   const found = await db.exercise.findMany({ where: { id: { in: ids } }, select: { id: true, isCore: true } })
   const byId = new Map(found.map((e) => [e.id, e]))
 
@@ -241,7 +292,8 @@ export function localDateUtc(timeZone: string | null | undefined, now: Date = ne
 /**
  * Locks the caller's own unarchived workout for PUT or DELETE and reports
  * whether it has history. Anything else (missing, another user's, curated,
- * archived) is 404; a session in progress is 409.
+ * archived, a freestyle draft) is 404; a session in progress is 409. A draft
+ * changes only through its session's freestyle routes.
  *
  * FOR UPDATE conflicts with the KEY SHARE lock that inserting a session takes
  * on its workout, so no session can start between the history check and the
@@ -252,11 +304,11 @@ export async function lockOwnedWorkoutForChange(
   id: string,
   userId: string,
 ): Promise<{ origin: StandaloneWorkoutOrigin, hasSessions: boolean }> {
-  const [workout] = await tx.$queryRaw<{ origin: StandaloneWorkoutOrigin, archivedAt: Date | null }[]>`
-    SELECT "origin", "archivedAt" FROM "StandaloneWorkout"
+  const [workout] = await tx.$queryRaw<{ origin: StandaloneWorkoutOrigin, archivedAt: Date | null, isDraft: boolean }[]>`
+    SELECT "origin", "archivedAt", "isDraft" FROM "StandaloneWorkout"
     WHERE "id" = ${id} AND "ownerId" = ${userId}
     FOR UPDATE`
-  if (!workout || workout.archivedAt) {
+  if (!workout || workout.archivedAt || workout.isDraft) {
     throw createError({ statusCode: 404, statusMessage: 'Workout not found' })
   }
 
