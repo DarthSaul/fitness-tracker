@@ -174,7 +174,9 @@ below. One freestyle session at a time per user.
 1. `POST /api/standalone-workout-sessions/freestyle`: start.
 2. `POST …/:id/exercises`: add an exercise. Repeat as needed.
 3. `POST …/:id/sets` with `standaloneWorkoutSetId`: log a set. This is the
-   existing logging route, unchanged.
+   existing logging route. A log sent while the session is being finished
+   either makes it into the kept workout or gets `409`. It is never
+   accepted and then left out.
 4. `POST …/:id/exercises/:standaloneWorkoutExerciseId/sets`: add another set
    to an exercise.
 5. `PATCH …/:id/complete` with `{ "keep": true | false }`: finish.
@@ -182,10 +184,17 @@ below. One freestyle session at a time per user.
 To abandon instead, `DELETE /api/standalone-workout-sessions/:id`. It deletes
 the session, the draft and everything logged.
 
-All routes below need the session to be the caller's (`404` otherwise),
-`IN_PROGRESS`, and on a draft (`409` otherwise). Every one except complete
-returns the session detail: the `GET /api/standalone-workout-sessions/:id`
-shape, `{ session, workout }`. Use it to redraw the screen.
+The four building routes have the same rules: adding an exercise, adding a
+set, removing an exercise and removing a set.
+
+- The session must be the caller's (`404` otherwise).
+- It must be `IN_PROGRESS` and on a draft (`409` otherwise).
+- Each returns the session detail: the
+  `GET /api/standalone-workout-sessions/:id` shape, `{ session, workout }`.
+  Use it to redraw the screen.
+
+Start, finish and abandon have their own rules and responses, described
+below.
 
 ### `POST /api/standalone-workout-sessions/freestyle`: start
 
@@ -271,7 +280,8 @@ Response as before: `200 { session }`. Errors:
   `keep: false`, or delete one first.
 - `409` if the session is already completed.
 
-Other sessions ignore `keep` and `name`, so released builds are unaffected.
+Other sessions ignore `keep` and `name` entirely, even invalid values, so
+released builds are unaffected.
 
 ### `DELETE /api/standalone-workout-sessions/:id`: abandon
 

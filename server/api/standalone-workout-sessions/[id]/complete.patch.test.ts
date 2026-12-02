@@ -402,13 +402,33 @@ describe('PATCH /api/standalone-workout-sessions/:id/complete: freestyle session
     expect(mockTransaction).not.toHaveBeenCalled()
   })
 
-  test('400 for a non-boolean keep or an invalid name, on any session', async () => {
+  test('400 for a non-boolean keep or an invalid name on a freestyle session', async () => {
     mockReadBody.mockResolvedValueOnce({ keep: 'yes' })
     await expect(call(makeEvent())).rejects.toMatchObject({ statusCode: 400, statusMessage: 'keep must be a boolean' })
 
     mockReadBody.mockResolvedValueOnce({ keep: true, name: 7 })
     await expect(call(makeEvent())).rejects.toMatchObject({ statusCode: 400 })
     expect(mockTransaction).not.toHaveBeenCalled()
+  })
+
+  test('invalid keep and name are ignored on a session that is not freestyle (regression)', async () => {
+    mockFindFreestyle.mockResolvedValueOnce(null)
+    mockReadBody.mockResolvedValueOnce({ keep: 'yes', name: 7 })
+    mockUpdateMany.mockResolvedValueOnce({ count: 1 })
+    mockFindUnique.mockResolvedValueOnce(mockUpdatedSession)
+
+    await expect(call(makeEvent())).resolves.toEqual({ session: mockUpdatedSession })
+    expect(mockTransaction).not.toHaveBeenCalled()
+  })
+
+  test('locks the session FOR UPDATE before reading the logs, so a set being logged is waited for (regression)', async () => {
+    const logRead = tx.standaloneCompletedSet.findMany
+    await call(makeEvent())
+
+    const [strings, ...values] = tx.$queryRaw.mock.calls[1]!
+    expect((strings as string[]).join('?').replace(/\s+/g, ' ')).toBe('SELECT 1 FROM "StandaloneWorkoutSession" WHERE "id" = ? FOR UPDATE')
+    expect(values).toEqual(['sws001'])
+    expect(tx.$queryRaw.mock.invocationCallOrder[1]!).toBeLessThan(logRead.mock.invocationCallOrder[0]!)
   })
 
   test('400 with no logged sets, and nothing changes', async () => {

@@ -48,6 +48,10 @@ async function finishFreestyle(
   { keep, name, completedAt }: { keep: boolean, name: string | null, completedAt: Date },
 ) {
   const workoutId = await lockFreestyleDraft(tx, id, userId)
+  // Waits for any set being logged (sets.post holds KEY SHARE on the session)
+  // and makes later ones wait for this commit and then see COMPLETED, so every
+  // accepted log is in the snapshot below.
+  await tx.$queryRaw`SELECT 1 FROM "StandaloneWorkoutSession" WHERE "id" = ${id} FOR UPDATE`
 
   const logged = await tx.standaloneCompletedSet.findMany({
     where: { standaloneWorkoutSessionId: id },
@@ -109,12 +113,6 @@ export default defineEventHandler(async (event) => {
       }
     }
 
-    const keep: unknown = isObject ? body.keep : undefined
-    if (keep !== undefined && typeof keep !== 'boolean') {
-      throw createError({ statusCode: 400, statusMessage: 'keep must be a boolean', data: { field: 'keep' } })
-    }
-    const name = parseFreestyleName(isObject ? body.name : undefined)
-
     // A workout only ever stops being a draft, so a session that is not a
     // freestyle one now never becomes one: the plain path below stays safe.
     const freestyle = await prisma.standaloneWorkoutSession.findFirst({
@@ -124,9 +122,15 @@ export default defineEventHandler(async (event) => {
 
     let updatedSession
     if (freestyle) {
+      // keep and name are freestyle-only; other sessions ignore them entirely.
+      const keep: unknown = isObject ? body.keep : undefined
       if (keep === undefined) {
         throw createError({ statusCode: 400, statusMessage: 'keep is required to finish a freestyle session', data: { field: 'keep' } })
       }
+      if (typeof keep !== 'boolean') {
+        throw createError({ statusCode: 400, statusMessage: 'keep must be a boolean', data: { field: 'keep' } })
+      }
+      const name = parseFreestyleName(isObject ? body.name : undefined)
       updatedSession = await prisma.$transaction((tx) => finishFreestyle(tx, id, userId, { keep, name, completedAt: completedAtDate }))
     } else {
       // Complete the session with a single conditional update. The

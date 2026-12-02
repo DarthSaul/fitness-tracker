@@ -50,10 +50,13 @@ export function parseFreestyleName(value: unknown): string | null {
  * nothing is added while the session is being finished. The `isDraft`
  * predicate means only a draft is ever locked, never a curated row; and
  * because a waiting lock re-checks the WHERE against the committed row, a
- * draft kept or deleted meanwhile is simply not found. The lock doesn't
- * conflict with the KEY SHARE that logging a set takes, so logging isn't
- * blocked. The session's status is read only after the lock, so it reflects
- * any finish that committed first (finishing a draft takes the same lock).
+ * draft kept or deleted meanwhile is simply not found. Building doesn't block
+ * logging a set, which locks the session row, not the draft. Finishing does:
+ * it also takes FOR UPDATE on the session, which conflicts with the KEY SHARE
+ * sets.post takes before its status check, so every log accepted before the
+ * finish is in the logs it copies, and later ones get 409. The session's
+ * status is read only after this lock, so it reflects any finish that
+ * committed first (finishing a draft takes the same lock).
  */
 export async function lockFreestyleDraft(
   tx: Pick<Prisma.TransactionClient, '$queryRaw' | 'standaloneWorkoutSession'>,

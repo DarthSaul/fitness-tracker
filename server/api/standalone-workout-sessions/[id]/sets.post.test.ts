@@ -31,6 +31,7 @@ const mockCreateError = createError as ReturnType<typeof vi.fn>
 
 // Transaction-scoped mocks
 const txMocks = {
+  lockSession: vi.fn(),
   findUniqueSession: vi.fn(),
   findUniqueSet: vi.fn(),
   createCompletedSet: vi.fn(),
@@ -83,6 +84,7 @@ describe('POST /api/standalone-workout-sessions/:id/sets', () => {
     mockReadBody.mockResolvedValue({ standaloneWorkoutSetId: 'swset001', reps: 8, weight: 60, rpe: 7 })
     mockTransaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
       const tx = {
+        $queryRaw: txMocks.lockSession,
         standaloneWorkoutSession: { findUnique: txMocks.findUniqueSession },
         standaloneWorkoutSet: { findUnique: txMocks.findUniqueSet },
         standaloneCompletedSet: { create: txMocks.createCompletedSet },
@@ -101,6 +103,13 @@ describe('POST /api/standalone-workout-sessions/:id/sets', () => {
 
     expect(result).toEqual(mockCompletedSet)
     expect(event.node.res.statusCode).toBe(201)
+    // The session row is KEY SHARE-locked before its status is read, so a
+    // freestyle finish in flight is waited for (regression: a log accepted
+    // after finish had copied the logs was silently left out of the kept workout).
+    const [strings, ...values] = txMocks.lockSession.mock.calls[0]!
+    expect((strings as string[]).join('?').replace(/\s+/g, ' ')).toBe('SELECT 1 FROM "StandaloneWorkoutSession" WHERE "id" = ? FOR KEY SHARE')
+    expect(values).toEqual(['sws001'])
+    expect(txMocks.lockSession.mock.invocationCallOrder[0]!).toBeLessThan(txMocks.findUniqueSession.mock.invocationCallOrder[0]!)
     expect(txMocks.findUniqueSet).toHaveBeenCalledWith({
       where: { id: 'swset001' },
       include: { standaloneWorkoutExercise: { include: { group: true } } },
