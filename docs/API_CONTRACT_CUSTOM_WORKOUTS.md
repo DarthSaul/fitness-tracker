@@ -13,14 +13,16 @@ routes unchanged, with the same ids.
 | `name` | may be `null` | always set |
 | Listed by | `GET /api/standalone-workouts` | `GET /api/standalone-workouts/mine` |
 
-Out of scope for now: building a workout while logging it, AI generation, and
-sharing a workout template with other users.
+A workout can also be built while logging it: see [Freestyle](#freestyle).
+Out of scope for now: AI generation, and sharing a workout template with
+other users.
 
 ## The rule
 
 A workout id is usable (fetch, start, schedule) when the workout is curated,
-or is the caller's own and not archived. Anything else is **`404`, never
-`403`**, so an id never reveals that another user's workout exists.
+or is the caller's own, not archived and not a freestyle draft. Anything else
+is **`404`, never `403`**, so an id never reveals that another user's workout
+exists.
 
 ## `GET /api/standalone-workouts/mine`
 
@@ -147,3 +149,152 @@ A post sharing a custom workout's session carries
 `workout: { programName: null, collectionName: null }`; render "<author>
 completed a workout". The workout's name is never shared
 (`docs/social/SPEC-workout-shares.md`, custom-workouts amendment).
+
+## Freestyle
+
+A freestyle session starts empty. The user adds exercises as they train, then
+chooses whether to keep the result in My Workouts. It is an ordinary
+standalone session on a custom workout (`origin: USER`) that is still a
+**draft** (`isDraft: true`). Logging, editing logged sets, history and
+analytics work exactly as for any other standalone session.
+
+| | Draft (in progress) | Kept (`keep: true`) | Discarded (`keep: false`) |
+|---|---|---|---|
+| `workout.isDraft` | `true` | `false` | `true` |
+| `workout.archivedAt` | `null` | `null` | set |
+| In My Workouts | no | yes | no |
+| Can be fetched by id, started, scheduled, PUT or DELETEd | no (`404`) | yes, like any custom workout | no (`404`) |
+| Readable through the session | yes | yes | yes |
+
+A draft has exactly one session, and is changed only through the routes
+below. One freestyle session at a time per user.
+
+### Lifecycle
+
+1. `POST /api/standalone-workout-sessions/freestyle`: start.
+2. `POST …/:id/exercises`: add an exercise. Repeat as needed.
+3. `POST …/:id/sets` with `standaloneWorkoutSetId`: log a set. This is the
+   existing logging route. A log sent while the session is being finished
+   either makes it into the kept workout or gets `409`. It is never
+   accepted and then left out.
+4. `POST …/:id/exercises/:standaloneWorkoutExerciseId/sets`: add another set
+   to an exercise.
+5. `PATCH …/:id/complete` with `{ "keep": true | false }`: finish.
+
+To abandon instead, `DELETE /api/standalone-workout-sessions/:id`. It deletes
+the session, the draft and everything logged.
+
+The four building routes have the same rules: adding an exercise, adding a
+set, removing an exercise and removing a set.
+
+- The session must be the caller's (`404` otherwise).
+- It must be `IN_PROGRESS` and on a draft (`409` otherwise).
+- Each returns the session detail: the
+  `GET /api/standalone-workout-sessions/:id` shape, `{ session, workout }`.
+  Use it to redraw the screen.
+
+Start, finish and abandon have their own rules and responses, described
+below.
+
+### `POST /api/standalone-workout-sessions/freestyle`: start
+
+```jsonc
+{ "name": "Hotel gym" }   // optional, ≤ 100; absent or blank = "Freestyle · Dec 1, 2026"
+```
+
+The default name is dated in the user's stored `timezone` (UTC when unset).
+
+- `201` with `{ session, workout }`. `workout.groups` is `[]`.
+- `409` when a freestyle session is already in progress:
+  `{ "statusMessage": "A freestyle session is already in progress", "data": { "sessionId": "cm…" } }`.
+  Resume that session, or delete it first.
+
+### `POST /api/standalone-workout-sessions/:id/exercises`: add an exercise
+
+```jsonc
+{
+  "exerciseId": "cm…", // required; a non-core catalog exercise from GET /api/exercises
+  "setCount": 3        // optional, whole number 1–20; default 1
+}
+```
+
+The exercise is appended as a new `STANDARD` group with `setCount` blank
+sets (`reps`, `weight` etc. `null`). Each freestyle exercise is its own
+group, so `workout.groups[n].exercises` always has exactly one entry.
+
+`201` with `{ session, workout }`. Errors:
+
+- `400` for a bad body (`data.field`), or an unknown or core exercise
+  (`data.invalid`).
+- `409` once the workout has 20 exercises.
+
+### `POST /api/standalone-workout-sessions/:id/exercises/:standaloneWorkoutExerciseId/sets`: add a set
+
+No body. It appends one blank set. `:standaloneWorkoutExerciseId` is
+`workout.groups[].exercises[].id`.
+
+- `201` with `{ session, workout }`.
+- `404` if the exercise isn't in this session's workout.
+- `409` once the exercise has 20 sets.
+
+### `DELETE /api/standalone-workout-sessions/:id/exercises/:standaloneWorkoutExerciseId`: remove an exercise
+
+It removes the exercise, its sets and **every set logged against them**.
+Later exercises move up, so `order` stays 1..n.
+
+`200` with `{ session, workout }`.
+
+### `DELETE /api/standalone-workout-sessions/:id/exercises/:standaloneWorkoutExerciseId/sets/:setId`: remove a set
+
+`:setId` is a template set, `workout.groups[].exercises[].sets[].id`. The
+route removes that set and anything logged against it. Later sets move up,
+so `setNumber` stays 1..n, while every set keeps its id. To undo a logged
+set but keep the set itself, use the existing
+`DELETE …/:id/sets/:completedSetId`.
+
+- `200` with `{ session, workout }`.
+- `409` for an exercise's last set. Remove the exercise instead.
+
+### `PATCH /api/standalone-workout-sessions/:id/complete`: finish
+
+```jsonc
+{
+  "keep": true,                          // required for a freestyle session
+  "name": "Hotel gym",                   // optional, ≤ 100; renames either way; blank keeps the name
+  "completedAt": "2026-12-01T18:00:00Z"  // optional, as before
+}
+```
+
+- `keep: true`: the workout leaves draft and joins My Workouts with the same
+  id (`session.standaloneWorkoutId`). Each logged set's `reps` and `weight`
+  become that set's prescription. Values a custom workout can't hold (0 reps,
+  over 1000 reps, over 2000 weight) become `null`. Sets that were never
+  logged stay blank.
+- `keep: false`: the workout is archived. History and the session are kept.
+
+Response as before: `200 { session }`. Errors:
+
+- `400` if `keep` is missing or not a boolean.
+- `400` when nothing was logged. Delete the session instead.
+- `409` for `keep: true` when the user already has 100 workouts. Retry with
+  `keep: false`, or delete one first.
+- `409` if the session is already completed.
+
+Other sessions ignore `keep` and `name` entirely, even invalid values, so
+released builds are unaffected.
+
+### `DELETE /api/standalone-workout-sessions/:id`: abandon
+
+On a freestyle session whose workout is still a draft (in progress, or
+finished with `keep: false`), this deletes the draft as well. A kept
+freestyle workout stays in My Workouts and only the session goes. Response
+unchanged: `{ "success": true }`.
+
+### Where freestyle sessions appear
+
+They appear wherever standalone sessions do, labelled by `name` like any
+custom workout: active, history, `GET /api/history`, analytics, the weekly
+goal and `sessionsThisWeek`, and profile stats. A post sharing one carries
+no name, as for any custom workout. `GET /api/standalone-workout-sessions/active`
+now includes `standaloneWorkout.isDraft`. When it is `true`, resume into the
+freestyle builder rather than the fixed-workout screen.

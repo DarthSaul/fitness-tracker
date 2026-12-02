@@ -19,7 +19,8 @@ import { parseUsername, normalizeUsername, usernameProblem } from './server/util
 import { meSelect, parseBio, parseWeeklyWorkoutGoal, parseWeekStartDay, WEEK_START_DAYS } from './server/utils/profile'
 import { weekBounds, parseTimeZoneParam, completedWorkoutsBetween } from './server/utils/week'
 import { notificationSelect, toNotificationPayload, inboxWhere, notificationKeys } from './server/utils/notifications'
-import { CUSTOM_WORKOUT_LIMITS, usableStandaloneWorkout, standaloneWorkoutDetailInclude, parseCustomWorkoutInput, assertCatalogExercises, customWorkoutGroupsCreate, localDateUtc, lockOwnedWorkoutForChange, lockUsableStandaloneWorkout } from './server/utils/standalone-workouts'
+import { CUSTOM_WORKOUT_LIMITS, usableStandaloneWorkout, standaloneWorkoutDetailInclude, parseCustomWorkoutInput, assertCatalogExercises, assertCatalogExerciseIds, customWorkoutGroupsCreate, localDateUtc, lockOwnedWorkoutForChange, lockUsableStandaloneWorkout, standaloneSessionDetailInclude, loadStandaloneSessionDetail } from './server/utils/standalone-workouts'
+import { FREESTYLE_DEFAULT_SET_COUNT, freestyleDefaultName, parseFreestyleName, lockFreestyleDraft, closeGroupOrderGap, closeSetNumberGap, prescriptionFromLogged } from './server/utils/freestyle-workouts'
 import { NOTIFICATION_TYPES, formatReminderTime, parseReminderTime, isValidTimeZone, loadNotificationPreferences, parseReminderDay, formatReminderDay } from './server/utils/notification-preferences'
 
 // ── Sentry SDK (imported by server/middleware/auth.ts) ───────────────────────
@@ -119,7 +120,7 @@ vi.stubGlobal('prisma', {
   notificationPreference: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn() },
   feedback: { create: vi.fn(), findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   standaloneCollection: { findMany: vi.fn() },
-  standaloneWorkout: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), count: vi.fn() },
+  standaloneWorkout: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
   standaloneWorkoutGroup: { deleteMany: vi.fn() },
   standaloneWorkoutSet: { findUnique: vi.fn() },
   standaloneWorkoutSession: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), delete: vi.fn(), count: vi.fn() },
@@ -336,3 +337,15 @@ vi.stubGlobal('customWorkoutGroupsCreate', customWorkoutGroupsCreate)
 vi.stubGlobal('localDateUtc', localDateUtc)
 vi.stubGlobal('lockOwnedWorkoutForChange', lockOwnedWorkoutForChange)
 vi.stubGlobal('lockUsableStandaloneWorkout', lockUsableStandaloneWorkout)
+vi.stubGlobal('assertCatalogExerciseIds', assertCatalogExerciseIds)
+vi.stubGlobal('standaloneSessionDetailInclude', standaloneSessionDetailInclude)
+vi.stubGlobal('loadStandaloneSessionDetail', loadStandaloneSessionDetail)
+// Freestyle sessions: the real lock, renumbering and helpers, run against
+// each test's mocked transaction client.
+vi.stubGlobal('FREESTYLE_DEFAULT_SET_COUNT', FREESTYLE_DEFAULT_SET_COUNT)
+vi.stubGlobal('freestyleDefaultName', freestyleDefaultName)
+vi.stubGlobal('parseFreestyleName', parseFreestyleName)
+vi.stubGlobal('lockFreestyleDraft', lockFreestyleDraft)
+vi.stubGlobal('closeGroupOrderGap', closeGroupOrderGap)
+vi.stubGlobal('closeSetNumberGap', closeSetNumberGap)
+vi.stubGlobal('prescriptionFromLogged', prescriptionFromLogged)

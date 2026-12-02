@@ -4,6 +4,9 @@ import {
   usableStandaloneWorkout,
   parseCustomWorkoutInput,
   assertCatalogExercises,
+  assertCatalogExerciseIds,
+  loadStandaloneSessionDetail,
+  standaloneSessionDetailInclude,
   customWorkoutGroupsCreate,
   localDateUtc,
   lockOwnedWorkoutForChange,
@@ -31,9 +34,9 @@ function parseError(body: unknown) {
 }
 
 describe('usableStandaloneWorkout', () => {
-  it('matches curated workouts and the caller\'s own unarchived ones', () => {
+  it('matches curated workouts and the caller\'s own unarchived ones that are not freestyle drafts', () => {
     expect(usableStandaloneWorkout('u1')).toEqual({
-      OR: [{ ownerId: null }, { ownerId: 'u1', archivedAt: null }],
+      OR: [{ ownerId: null }, { ownerId: 'u1', archivedAt: null, isDraft: false }],
     })
   })
 })
@@ -138,6 +141,47 @@ describe('assertCatalogExercises', () => {
   })
 })
 
+describe('assertCatalogExerciseIds', () => {
+  const db = { exercise: { findMany: vi.fn() } }
+
+  beforeEach(() => vi.clearAllMocks())
+
+  it('applies the same rule to a bare list of ids, deduplicated', async () => {
+    db.exercise.findMany.mockResolvedValue([{ id: 'ex1', isCore: false }])
+    await expect(assertCatalogExerciseIds(db as never, ['ex1', 'ex1'])).resolves.toBeUndefined()
+    expect(db.exercise.findMany).toHaveBeenCalledWith({ where: { id: { in: ['ex1'] } }, select: { id: true, isCore: true } })
+  })
+
+  it('rejects an unknown or core id with a 400', async () => {
+    db.exercise.findMany.mockResolvedValue([])
+    await expect(assertCatalogExerciseIds(db as never, ['nope'])).rejects.toMatchObject({ statusCode: 400, data: { invalid: ['nope'] } })
+    db.exercise.findMany.mockResolvedValue([{ id: 'core1', isCore: true }])
+    await expect(assertCatalogExerciseIds(db as never, ['core1'])).rejects.toMatchObject({ statusCode: 400, data: { invalid: ['core1'] } })
+  })
+})
+
+describe('loadStandaloneSessionDetail', () => {
+  const db = { standaloneWorkoutSession: { findUnique: vi.fn() } }
+
+  beforeEach(() => vi.clearAllMocks())
+
+  it('splits the session from its embedded workout', async () => {
+    const workout = { id: 'w1', groups: [] }
+    db.standaloneWorkoutSession.findUnique.mockResolvedValue({ id: 's1', userId: 'u1', completedSets: [], standaloneWorkout: workout })
+
+    await expect(loadStandaloneSessionDetail(db as never, 's1')).resolves.toEqual({
+      session: { id: 's1', userId: 'u1', completedSets: [] },
+      workout,
+    })
+    expect(db.standaloneWorkoutSession.findUnique).toHaveBeenCalledWith({ where: { id: 's1' }, include: standaloneSessionDetailInclude })
+  })
+
+  it('is null when the session does not exist', async () => {
+    db.standaloneWorkoutSession.findUnique.mockResolvedValue(null)
+    await expect(loadStandaloneSessionDetail(db as never, 's1')).resolves.toBeNull()
+  })
+})
+
 describe('customWorkoutGroupsCreate', () => {
   it('builds the nested create with 1-based order and set numbers', () => {
     const input = parseCustomWorkoutInput({ name: 'A', groups: [{ exercises: [{ exerciseId: 'ex1', sets: [{ reps: 5 }, { reps: 3 }] }] }] })
@@ -206,6 +250,12 @@ describe('lockOwnedWorkoutForChange', () => {
     await expect(lockOwnedWorkoutForChange(tx as never, 'w1', 'u1')).rejects.toMatchObject({ statusCode: 404 })
   })
 
+  it('is 404 for the caller\'s freestyle draft, which changes only through its session', async () => {
+    tx.$queryRaw.mockResolvedValue([{ origin: 'USER', archivedAt: null, isDraft: true }])
+    await expect(lockOwnedWorkoutForChange(tx as never, 'w1', 'u1')).rejects.toMatchObject({ statusCode: 404 })
+    expect(tx.standaloneWorkoutSession.findMany).not.toHaveBeenCalled()
+  })
+
   it('is 409 while a session is in progress', async () => {
     tx.$queryRaw.mockResolvedValue([{ origin: 'USER', archivedAt: null }])
     tx.standaloneWorkoutSession.findMany.mockResolvedValue([{ status: 'COMPLETED' }, { status: 'IN_PROGRESS' }])
@@ -225,7 +275,7 @@ describe('lockUsableStandaloneWorkout', () => {
 
     const [strings, ...values] = tx.$queryRaw.mock.calls[0]!
     const sql = (strings as string[]).join('?').replace(/\s+/g, ' ')
-    expect(sql).toContain('WHERE "id" = ? AND ("ownerId" IS NULL OR ("ownerId" = ? AND "archivedAt" IS NULL)) FOR SHARE')
+    expect(sql).toContain('WHERE "id" = ? AND ("ownerId" IS NULL OR ("ownerId" = ? AND "archivedAt" IS NULL AND NOT "isDraft")) FOR SHARE')
     expect(values).toEqual(['w1', 'u1'])
   })
 

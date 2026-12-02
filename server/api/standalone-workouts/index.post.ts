@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
     await assertCatalogExercises(prisma, input)
 
     // A soft cap: two concurrent creates can pass it together, which is fine.
-    const owned = await prisma.standaloneWorkout.count({ where: { ownerId: userId, archivedAt: null } })
+    const owned = await prisma.standaloneWorkout.count({ where: { ownerId: userId, archivedAt: null, isDraft: false } })
     if (owned >= CUSTOM_WORKOUT_LIMITS.activeWorkoutsMax) {
       throw createError({ statusCode: 409, statusMessage: `You can have at most ${CUSTOM_WORKOUT_LIMITS.activeWorkoutsMax} workouts` })
     }

@@ -52,6 +52,11 @@ export default defineEventHandler(async (event) => {
 
     // Transaction prevents a TOCTOU race between the status check and the insert.
     const completedSet = await prisma.$transaction(async (tx) => {
+      // KEY SHARE (what the insert's FK check takes anyway) conflicts with the
+      // FOR UPDATE a freestyle finish takes on the session. A finish in flight
+      // is waited for, so the status read below sees COMPLETED (409) instead of
+      // a log landing after finish copied the logs into the kept workout.
+      await tx.$queryRaw`SELECT 1 FROM "StandaloneWorkoutSession" WHERE "id" = ${id} FOR KEY SHARE`
       const session = await tx.standaloneWorkoutSession.findUnique({ where: { id } })
 
       if (!session) {

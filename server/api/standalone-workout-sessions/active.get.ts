@@ -2,9 +2,9 @@ defineRouteMeta({
   openAPI: {
     tags: ['Standalone Workout Sessions'],
     summary: 'List in-progress standalone workout sessions',
-    description: 'Returns the authenticated user\'s in-progress standalone workout sessions, each with its workout summary (id, category, order, name, origin, collection { slug, name }; category, order and collection are null for a custom workout) and completed-set count.',
+    description: 'Returns the authenticated user\'s in-progress standalone workout sessions, each with its workout summary (id, category, order, name, origin, isDraft, collection { slug, name }; category, order and collection are null for a custom workout) and completed-set count. isDraft is true for a freestyle session, which resumes in the freestyle builder.',
     responses: {
-      200: { description: 'Array of in-progress standalone sessions, each with standaloneWorkout { id, category, order, name, origin, collection { slug, name } }; category, order and collection are null for a custom workout (origin USER)' },
+      200: { description: 'Array of in-progress standalone sessions, each with standaloneWorkout { id, category, order, name, origin, isDraft, collection { slug, name } }; category, order and collection are null for a custom workout (origin USER); isDraft is true for a freestyle session' },
       401: { description: 'Unauthorized' },
       500: { description: 'Internal server error' },
     },
@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
       include: {
         _count: { select: { completedSets: true } },
         standaloneWorkout: {
-          select: { id: true, category: true, order: true, name: true, origin: true, collection: { select: { slug: true, name: true } } },
+          select: { id: true, category: true, order: true, name: true, origin: true, isDraft: true, collection: { select: { slug: true, name: true } } },
         },
       },
     })

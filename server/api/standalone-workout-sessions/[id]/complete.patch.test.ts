@@ -309,3 +309,176 @@ describe('PATCH /api/standalone-workout-sessions/:id/complete', () => {
     })
   })
 })
+
+describe('PATCH /api/standalone-workout-sessions/:id/complete: freestyle sessions', () => {
+  const mockFindFreestyle = (prisma as typeof prisma).standaloneWorkoutSession.findFirst as ReturnType<typeof vi.fn>
+  const mockTransaction = (prisma as typeof prisma).$transaction as ReturnType<typeof vi.fn>
+  const tx = {
+    $queryRaw: vi.fn(),
+    standaloneWorkoutSession: { findUnique: vi.fn(), update: vi.fn() },
+    standaloneCompletedSet: { findMany: vi.fn() },
+    standaloneWorkout: { count: vi.fn(), update: vi.fn() },
+    standaloneWorkoutSet: { update: vi.fn() },
+  }
+  const completed = { id: 'sws001', userId: 'user001', standaloneWorkoutId: 'draft1', status: 'COMPLETED' }
+  const call = (event: ReturnType<typeof makeEvent>) => (handler as unknown as (e: typeof event) => Promise<{ session: unknown }>)(event)
+  let sessionState: { userId: string, status: string } | null
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T12:00:00Z'))
+    sessionState = { userId: 'user001', status: 'IN_PROGRESS' }
+    mockReadBody.mockResolvedValue({ keep: true })
+    mockFindFreestyle.mockResolvedValue({ id: 'sws001' })
+    mockTransaction.mockImplementation(async (fn: (t: typeof tx) => unknown) => fn(tx))
+    tx.$queryRaw.mockResolvedValue([{ id: 'draft1' }])
+    tx.standaloneWorkoutSession.findUnique.mockImplementation(async () => sessionState)
+    tx.standaloneWorkoutSession.update.mockResolvedValue(completed)
+    tx.standaloneCompletedSet.findMany.mockResolvedValue([
+      { standaloneWorkoutSetId: 't1', reps: 8, weight: 60 },
+      { standaloneWorkoutSetId: 't2', reps: 0, weight: 2500 },
+      { standaloneWorkoutSetId: null, reps: 10, weight: null },
+    ])
+    tx.standaloneWorkout.count.mockResolvedValue(3)
+  })
+
+  afterEach(() => {
+    mockFindFreestyle.mockReset()
+    mockTransaction.mockReset()
+  })
+
+  test('keep=true clears isDraft, copies each logged set onto its template set, and completes the session', async () => {
+    mockReadBody.mockResolvedValueOnce({ keep: true, name: '  Hotel gym  ' })
+
+    await expect(call(makeEvent())).resolves.toEqual({ session: completed })
+
+    expect(mockFindFreestyle).toHaveBeenCalledWith({
+      where: { id: 'sws001', userId: 'user001', standaloneWorkout: { isDraft: true } },
+      select: { id: true },
+    })
+    // Locked under the caller's id, inside the transaction.
+    expect(tx.$queryRaw.mock.calls[0]!.slice(1)).toEqual(['sws001', 'user001'])
+    // Only kept workouts count toward the cap, never drafts.
+    expect(tx.standaloneWorkout.count).toHaveBeenCalledWith({ where: { ownerId: 'user001', archivedAt: null, isDraft: false } })
+    // Logged values become the prescription; out-of-range ones are dropped and ad-hoc sets skipped.
+    expect(tx.standaloneWorkoutSet.update.mock.calls).toEqual([
+      [{ where: { id: 't1' }, data: { reps: 8, weight: 60 } }],
+      [{ where: { id: 't2' }, data: { reps: null, weight: null } }],
+    ])
+    expect(tx.standaloneWorkout.update).toHaveBeenCalledWith({ where: { id: 'draft1' }, data: { isDraft: false, name: 'Hotel gym' } })
+    expect(tx.standaloneWorkoutSession.update).toHaveBeenCalledWith({
+      where: { id: 'sws001' },
+      data: { status: 'COMPLETED', completedAt: new Date('2026-12-01T12:00:00Z') },
+    })
+    // Never the plain path.
+    expect(mockUpdateMany).not.toHaveBeenCalled()
+    expect(dismissUnfinishedReminder).toHaveBeenCalledWith('user001', 'sws001')
+  })
+
+  test('keep=false archives the draft, leaves its template alone, and still completes the session', async () => {
+    mockReadBody.mockResolvedValueOnce({ keep: false, completedAt: '2026-12-01T11:00:00Z' })
+
+    await expect(call(makeEvent())).resolves.toEqual({ session: completed })
+
+    expect(tx.standaloneWorkout.update).toHaveBeenCalledWith({ where: { id: 'draft1' }, data: { archivedAt: new Date('2026-12-01T12:00:00Z') } })
+    expect(tx.standaloneWorkoutSet.update).not.toHaveBeenCalled()
+    expect(tx.standaloneWorkout.count).not.toHaveBeenCalled()
+    expect(tx.standaloneWorkoutSession.update).toHaveBeenCalledWith({
+      where: { id: 'sws001' },
+      data: { status: 'COMPLETED', completedAt: new Date('2026-12-01T11:00:00Z') },
+    })
+  })
+
+  test('a name given with keep=false still renames, so history shows it', async () => {
+    mockReadBody.mockResolvedValueOnce({ keep: false, name: 'Hotel gym' })
+    await call(makeEvent())
+    expect(tx.standaloneWorkout.update.mock.calls[0]![0].data).toEqual({ archivedAt: expect.any(Date), name: 'Hotel gym' })
+  })
+
+  test('keep is required for a freestyle session', async () => {
+    mockReadBody.mockResolvedValueOnce({})
+    await expect(call(makeEvent())).rejects.toMatchObject({ statusCode: 400, statusMessage: 'keep is required to finish a freestyle session' })
+    expect(mockTransaction).not.toHaveBeenCalled()
+  })
+
+  test('400 for a non-boolean keep or an invalid name on a freestyle session', async () => {
+    mockReadBody.mockResolvedValueOnce({ keep: 'yes' })
+    await expect(call(makeEvent())).rejects.toMatchObject({ statusCode: 400, statusMessage: 'keep must be a boolean' })
+
+    mockReadBody.mockResolvedValueOnce({ keep: true, name: 7 })
+    await expect(call(makeEvent())).rejects.toMatchObject({ statusCode: 400 })
+    expect(mockTransaction).not.toHaveBeenCalled()
+  })
+
+  test('invalid keep and name are ignored on a session that is not freestyle (regression)', async () => {
+    mockFindFreestyle.mockResolvedValueOnce(null)
+    mockReadBody.mockResolvedValueOnce({ keep: 'yes', name: 7 })
+    mockUpdateMany.mockResolvedValueOnce({ count: 1 })
+    mockFindUnique.mockResolvedValueOnce(mockUpdatedSession)
+
+    await expect(call(makeEvent())).resolves.toEqual({ session: mockUpdatedSession })
+    expect(mockTransaction).not.toHaveBeenCalled()
+  })
+
+  test('locks the session FOR UPDATE before reading the logs, so a set being logged is waited for (regression)', async () => {
+    const logRead = tx.standaloneCompletedSet.findMany
+    await call(makeEvent())
+
+    const [strings, ...values] = tx.$queryRaw.mock.calls[1]!
+    expect((strings as string[]).join('?').replace(/\s+/g, ' ')).toBe('SELECT 1 FROM "StandaloneWorkoutSession" WHERE "id" = ? FOR UPDATE')
+    expect(values).toEqual(['sws001'])
+    expect(tx.$queryRaw.mock.invocationCallOrder[1]!).toBeLessThan(logRead.mock.invocationCallOrder[0]!)
+  })
+
+  test('400 with no logged sets, and nothing changes', async () => {
+    tx.standaloneCompletedSet.findMany.mockResolvedValueOnce([])
+
+    await expect(call(makeEvent())).rejects.toMatchObject({
+      statusCode: 400, statusMessage: 'Log at least one set before finishing, or delete the session to abandon it',
+    })
+    expect(tx.standaloneWorkout.update).not.toHaveBeenCalled()
+    expect(tx.standaloneWorkoutSession.update).not.toHaveBeenCalled()
+  })
+
+  test('keep=true at the 100-workout cap is 409, and nothing changes', async () => {
+    tx.standaloneWorkout.count.mockResolvedValueOnce(CUSTOM_WORKOUT_LIMITS.activeWorkoutsMax)
+
+    await expect(call(makeEvent())).rejects.toMatchObject({ statusCode: 409 })
+    expect(tx.standaloneWorkoutSet.update).not.toHaveBeenCalled()
+    expect(tx.standaloneWorkout.update).not.toHaveBeenCalled()
+    expect(tx.standaloneWorkoutSession.update).not.toHaveBeenCalled()
+  })
+
+  test('a draft finished concurrently (kept or discarded) is 409 under the lock', async () => {
+    sessionState = { userId: 'user001', status: 'COMPLETED' }
+    await expect(call(makeEvent())).rejects.toMatchObject({ statusCode: 409, statusMessage: 'Session already completed' })
+    expect(tx.standaloneWorkoutSession.update).not.toHaveBeenCalled()
+  })
+
+  test('a draft abandoned concurrently is 404', async () => {
+    tx.$queryRaw.mockResolvedValueOnce([])
+    sessionState = null
+    await expect(call(makeEvent())).rejects.toMatchObject({ statusCode: 404 })
+  })
+
+  test('another user\'s freestyle session takes the plain path and is 404', async () => {
+    // The draft lookup is scoped to the caller, so it finds nothing.
+    mockFindFreestyle.mockResolvedValueOnce(null)
+    mockUpdateMany.mockResolvedValueOnce({ count: 0 })
+    mockFindUnique.mockResolvedValueOnce({ userId: 'someone-else' })
+
+    await expect(call(makeEvent())).rejects.toMatchObject({ statusCode: 404 })
+    expect(mockTransaction).not.toHaveBeenCalled()
+  })
+
+  test('keep and name are ignored for a session that is not freestyle', async () => {
+    mockFindFreestyle.mockResolvedValueOnce(null)
+    mockReadBody.mockResolvedValueOnce({ keep: true, name: 'Ignored' })
+    mockUpdateMany.mockResolvedValueOnce({ count: 1 })
+    mockFindUnique.mockResolvedValueOnce(mockUpdatedSession)
+
+    await expect(call(makeEvent())).resolves.toEqual({ session: mockUpdatedSession })
+    expect(mockTransaction).not.toHaveBeenCalled()
+  })
+})

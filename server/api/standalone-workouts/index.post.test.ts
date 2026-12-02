@@ -34,7 +34,7 @@ describe('POST /api/standalone-workouts', () => {
     await expect(call(event)).resolves.toEqual(created)
     expect(event.node.res.statusCode).toBe(201)
 
-    expect(mockCount).toHaveBeenCalledWith({ where: { ownerId: 'u1', archivedAt: null } })
+    expect(mockCount).toHaveBeenCalledWith({ where: { ownerId: 'u1', archivedAt: null, isDraft: false } })
     const { data, include } = mockCreate.mock.calls[0]![0]
     expect(include).toBe(standaloneWorkoutDetailInclude)
     expect(data).toMatchObject({ ownerId: 'u1', origin: 'USER', name: 'Push Day', description: null })

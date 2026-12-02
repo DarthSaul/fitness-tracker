@@ -66,7 +66,7 @@ describe('GET /api/standalone-workouts/:id', () => {
 
     expect(result).toEqual(mockWorkout)
     expect(mockFindFirst).toHaveBeenCalledWith({
-      where: { id: 'sw001', OR: [{ ownerId: null }, { ownerId: 'u1', archivedAt: null }] },
+      where: { id: 'sw001', OR: [{ ownerId: null }, { ownerId: 'u1', archivedAt: null, isDraft: false }] },
       include: {
         collection: { select: { slug: true, name: true } },
         groups: {
@@ -122,7 +122,7 @@ describe('GET /api/standalone-workouts/:id', () => {
     ).rejects.toMatchObject({ statusCode: 404 })
     expect(mockFindFirst.mock.calls[0]![0].where).toEqual({
       id: 'someone-elses',
-      OR: [{ ownerId: null }, { ownerId: 'u1', archivedAt: null }],
+      OR: [{ ownerId: null }, { ownerId: 'u1', archivedAt: null, isDraft: false }],
     })
   })
 

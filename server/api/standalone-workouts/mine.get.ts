@@ -2,7 +2,7 @@ defineRouteMeta({
   openAPI: {
     tags: ['Standalone Workouts'],
     summary: 'List my custom workouts',
-    description: 'Returns the caller\'s own unarchived custom workouts ("My Workouts"), most recently changed first. Archived workouts are left out; they stay readable through the sessions logged against them. Contract: docs/API_CONTRACT_CUSTOM_WORKOUTS.md.',
+    description: 'Returns the caller\'s own unarchived custom workouts ("My Workouts"), most recently changed first. Archived workouts and freestyle drafts are left out; they stay readable through the sessions logged against them. Contract: docs/API_CONTRACT_CUSTOM_WORKOUTS.md.',
     responses: {
       200: { description: 'Array of { id, origin, name, description, createdAt, updatedAt, _count { groups } }' },
       401: { description: 'Unauthorized' },
@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     return await prisma.standaloneWorkout.findMany({
-      where: { ownerId: userId, archivedAt: null },
+      where: { ownerId: userId, archivedAt: null, isDraft: false },
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       select: {
         id: true,

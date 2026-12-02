@@ -16,7 +16,7 @@ describe('GET /api/standalone-workouts/mine', () => {
 
     await expect(call(makeEvent())).resolves.toEqual(rows)
     expect(mockFindMany).toHaveBeenCalledWith({
-      where: { ownerId: 'u1', archivedAt: null },
+      where: { ownerId: 'u1', archivedAt: null, isDraft: false },
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       select: {
         id: true, origin: true, name: true, description: true, createdAt: true, updatedAt: true,

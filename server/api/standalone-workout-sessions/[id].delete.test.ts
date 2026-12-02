@@ -25,7 +25,10 @@ function makeEvent(id = 'sws001') {
   return { path: `/api/standalone-workout-sessions/${id}`, context: { userId: 'user001' } }
 }
 
-const mockSession = { id: 'sws001', userId: 'user001' }
+const mockDeleteWorkouts = (prisma as typeof prisma).standaloneWorkout.deleteMany as ReturnType<typeof vi.fn>
+
+const mockSession = { id: 'sws001', userId: 'user001', standaloneWorkoutId: 'sw001', standaloneWorkout: { isDraft: false } }
+const freestyleSession = { ...mockSession, standaloneWorkoutId: 'draft1', standaloneWorkout: { isDraft: true } }
 
 describe('DELETE /api/standalone-workout-sessions/:id', () => {
   beforeEach(() => {
@@ -48,9 +51,44 @@ describe('DELETE /api/standalone-workout-sessions/:id', () => {
     expect(result).toEqual({ success: true })
     expect(mockFindUnique).toHaveBeenCalledWith({
       where: { id: 'sws001' },
-      select: { id: true, userId: true },
+      select: { id: true, userId: true, standaloneWorkoutId: true, standaloneWorkout: { select: { isDraft: true } } },
     })
     expect(mockDelete).toHaveBeenCalledWith({ where: { id: 'sws001' } })
+    // A curated or kept custom workout is never touched.
+    expect(mockDeleteWorkouts).not.toHaveBeenCalled()
+  })
+
+  test('abandoning a freestyle session deletes its draft workout, which cascades to the session', async () => {
+    mockFindUnique.mockResolvedValueOnce(freestyleSession)
+    mockDeleteWorkouts.mockResolvedValueOnce({ count: 1 })
+
+    const event = makeEvent()
+    await expect((handler as unknown as (e: typeof event) => Promise<unknown>)(event)).resolves.toEqual({ success: true })
+
+    // Conditional on isDraft and ownership, re-checked at write time.
+    expect(mockDeleteWorkouts).toHaveBeenCalledWith({ where: { id: 'draft1', ownerId: 'user001', isDraft: true } })
+    expect(mockDelete).not.toHaveBeenCalled()
+  })
+
+  test('a draft kept by a concurrent finish survives: only the session is deleted', async () => {
+    mockFindUnique.mockResolvedValueOnce(freestyleSession)
+    mockDeleteWorkouts.mockResolvedValueOnce({ count: 0 })
+    mockDelete.mockResolvedValueOnce(freestyleSession)
+
+    const event = makeEvent()
+    await expect((handler as unknown as (e: typeof event) => Promise<unknown>)(event)).resolves.toEqual({ success: true })
+
+    expect(mockDelete).toHaveBeenCalledWith({ where: { id: 'sws001' } })
+  })
+
+  test('another user\'s freestyle session is 404 and its draft is untouched', async () => {
+    mockFindUnique.mockResolvedValueOnce({ ...freestyleSession, userId: 'other-user' })
+
+    const event = makeEvent()
+    await expect((handler as unknown as (e: typeof event) => Promise<unknown>)(event)).rejects.toMatchObject({ statusCode: 404 })
+
+    expect(mockDeleteWorkouts).not.toHaveBeenCalled()
+    expect(mockDelete).not.toHaveBeenCalled()
   })
 
   test('throws 400 when id param is undefined', async () => {
