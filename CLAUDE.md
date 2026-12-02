@@ -667,9 +667,9 @@ Client contract: `docs/API_CONTRACT_CUSTOM_WORKOUTS.md`.
 - [x] Freestyle API (`feat/freestyle-workouts`): `isDraft` drafts, `POST
       /api/standalone-workout-sessions/freestyle`, add/remove exercises and
       sets on the session, finish with `{ keep }`, abandon deletes the draft
-- [ ] Apply migration `20261202120000_freestyle_drafts` to the hosted DB
-      before merging, after `20261201120000`. Expand-only (one defaulted
-      column, a CHECK, a partial unique index).
+- [x] Apply migration `20261202120000_freestyle_drafts` to the hosted DB:
+      applied 2026-12-02 at 04:13 UTC, before merging. Expand-only (one
+      defaulted column, a CHECK, a partial unique index).
 - [ ] iOS: freestyle builder; resume it when `active` shows
       `standaloneWorkout.isDraft`. Tracked in the app repo.
 - [ ] Later: AI-generated workouts (`origin AI`), sharing a template with
