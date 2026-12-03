@@ -1,12 +1,17 @@
-/** Summary row from `GET /api/standalone-workouts`. */
-export interface StandaloneWorkoutSummary {
+/**
+ * One row of the on-demand workout catalog, `GET /api/catalog`: a curated
+ * workout, which may belong to no collection. Title it by `name`.
+ */
+export interface CatalogWorkout {
   id: string
-  category: string
-  order: number
+  slug: string
   name: string
   description: string | null
+  category: string
+  order: number
   createdAt: string
   _count: { groups: number }
+  collection: { slug: string, name: string } | null
 }
 
 export interface StandaloneWorkoutSet {

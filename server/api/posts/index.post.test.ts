@@ -212,6 +212,19 @@ describe('POST /api/posts', () => {
       expect(result.workout).toEqual({ programName: null, collectionName: null })
     })
 
+    test('a curated workout outside any collection shares like a custom one: no name, rendered "completed a workout"', async () => {
+      // The workout's own name is not snapshotted: a share copies only a
+      // program or collection name (ADR 001).
+      mockReadBody.mockResolvedValueOnce({ body: 'Done', standaloneSessionId: 'x3' })
+      mockFindStandalone.mockResolvedValueOnce({ userId: 'ca', status: 'COMPLETED', standaloneWorkout: { collection: null } })
+      mockFindUnique.mockResolvedValueOnce(row({ body: 'Done', sharedWorkoutKind: 'STANDALONE', sharedCollectionName: null }))
+
+      const result = await call(makeEvent())
+
+      expect(mockCreate.mock.calls[0]![0].data).toMatchObject({ sharedWorkoutKind: 'STANDALONE', sharedProgramName: null, sharedCollectionName: null })
+      expect(result.workout).toEqual({ programName: null, collectionName: null })
+    })
+
     test('a share can carry photos too', async () => {
       mockReadBody.mockResolvedValueOnce({ photoIds: ['ph1'], workoutSessionId: 's1' })
       mockFindSession.mockResolvedValueOnce(programSession())

@@ -8,6 +8,10 @@ as one entry in an On Demand section beside future collections.
 Hierarchy: **collection → category → workout**. `category` (Upper Push, KB
 Only, …) is unchanged and is now unique per collection.
 
+**A curated workout need not belong to a collection.** Every curated
+workout, in a collection or not, is listed by `GET /api/catalog` (the
+on-demand workout catalog): see `API_CONTRACT_ON_DEMAND_CATALOG.md`.
+
 All changes are additive. A released iOS build that knows nothing about
 collections keeps working unchanged.
 
@@ -45,14 +49,19 @@ Collections in display order.
 Each row gains:
 
 ```json
-"collection": { "slug": "strength-on-the-go", "name": "Strength on the Go" }
+"collection": { "slug": "strength-on-the-go", "name": "Strength on the Go" },
+"slug": "arms-only-1"
 ```
+
+This route lists one collection, so it never returns a workout that belongs
+to no collection.
 
 A blank or repeated `collection` parameter is `400 'Invalid collection'`,
 the same as `category`.
 
 New clients should always pass `collection`: don't rely on the default to
-mean "everything", because it never will.
+mean "everything", because it never will. For everything, use
+`GET /api/catalog`.
 
 ## `collection` on embedded workouts
 
@@ -68,18 +77,21 @@ workout appears:
 | `GET /api/history` | `sessions[].standaloneWorkout.collection` on `STANDALONE` rows |
 | `GET /api/scheduled-workouts` (no `userProgramId`) | `scheduledWorkouts[].standaloneWorkout.collection` |
 
-Use `collection.name` for titles, history labels and breadcrumbs instead of
-the hardcoded "Strength on the Go".
+Use `collection.name` for section titles and breadcrumbs instead of the
+hardcoded "Strength on the Go". Title the workout itself by its `name`.
 
-`collection` is `null` for a user's own custom workout, which belongs to no
-collection; use the workout's `name` instead. Those embeds also carry
-`origin` (`CURATED` / `USER`). See `API_CONTRACT_CUSTOM_WORKOUTS.md`.
+`collection` is `null` for a workout in no collection: a user's own custom
+workout (see `API_CONTRACT_CUSTOM_WORKOUTS.md`), **or a curated workout
+outside any collection** (see `API_CONTRACT_ON_DEMAND_CATALOG.md`). Decode
+it as optional, and tell the two apart by `origin` (`CURATED` / `USER`),
+which these embeds also carry.
 
 ## Workout shares
 
 A post that shares a standalone workout now carries the collection's name:
 `workout: { programName: null, collectionName: "Strength on the Go" }`. Render
-"completed a workout from <collectionName>"; details in
+"completed a workout from <collectionName>". A workout in no collection
+shares `collectionName: null`: render "completed a workout". Details in
 `API_CONTRACT_SOCIAL.md`, "Sharing a workout".
 
 ## Unchanged

@@ -8190,7 +8190,17 @@ interface SWGroupInput {
 	exercises: SWExerciseInput[];
 }
 
+/**
+ * One curated workout in the on-demand workout catalog. `slug` is the seed's
+ * idempotency key and is write-once (deep links are filed under it), so keep
+ * it when renaming a workout. `category` and `order` stay required: released
+ * iOS builds decode both as non-optional in every standalone embed.
+ */
 interface StandaloneWorkoutInput {
+	slug: string;
+	name: string;
+	/** The slug of a collection seedStandaloneWorkouts upserts; omit for none. */
+	collection?: string;
 	category: string;
 	order: number;
 	groups: SWGroupInput[];
@@ -8287,6 +8297,9 @@ const CHIN_TEMPO = 'Slow, strict tempo; add weight if needed';
 const standaloneWorkouts: StandaloneWorkoutInput[] = [
 	// ----------------------------------------------------------------- Upper Push
 	{
+		slug: 'upper-push-1',
+		name: 'Upper Push #1',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Upper Push',
 		order: 1,
 		groups: [
@@ -8300,6 +8313,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'upper-push-2',
+		name: 'Upper Push #2',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Upper Push',
 		order: 2,
 		groups: [
@@ -8313,6 +8329,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'upper-push-3',
+		name: 'Upper Push #3',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Upper Push',
 		order: 3,
 		groups: [
@@ -8328,6 +8347,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 
 	// ----------------------------------------------------------------- Upper Pull
 	{
+		slug: 'upper-pull-1',
+		name: 'Upper Pull #1',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Upper Pull',
 		order: 1,
 		groups: [
@@ -8341,6 +8363,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'upper-pull-2',
+		name: 'Upper Pull #2',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Upper Pull',
 		order: 2,
 		groups: [
@@ -8351,6 +8376,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'upper-pull-3',
+		name: 'Upper Pull #3',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Upper Pull',
 		order: 3,
 		groups: [
@@ -8366,6 +8394,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 
 	// ----------------------------------------------------------------- Total Body
 	{
+		slug: 'total-body-1',
+		name: 'Total Body #1',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Total Body',
 		order: 1,
 		groups: [
@@ -8385,6 +8416,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'total-body-2',
+		name: 'Total Body #2',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Total Body',
 		order: 2,
 		groups: [
@@ -8402,6 +8436,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'total-body-3',
+		name: 'Total Body #3',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Total Body',
 		order: 3,
 		groups: [
@@ -8423,6 +8460,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 
 	// ------------------------------------------------------------------- KB Only
 	{
+		slug: 'kb-only-1',
+		name: 'KB Only #1',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'KB Only',
 		order: 1,
 		groups: [
@@ -8439,6 +8479,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'kb-only-2',
+		name: 'KB Only #2',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'KB Only',
 		order: 2,
 		groups: [
@@ -8452,6 +8495,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'kb-only-3',
+		name: 'KB Only #3',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'KB Only',
 		order: 3,
 		groups: [
@@ -8468,6 +8514,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 
 	// ------------------------------------------------------------------ Arms Only
 	{
+		slug: 'arms-only-1',
+		name: 'Arms Only #1',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Arms Only',
 		order: 1,
 		groups: [
@@ -8484,6 +8533,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'arms-only-2',
+		name: 'Arms Only #2',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Arms Only',
 		order: 2,
 		groups: [
@@ -8500,6 +8552,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'arms-only-3',
+		name: 'Arms Only #3',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Arms Only',
 		order: 3,
 		groups: [
@@ -8518,6 +8573,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 
 	// ---------------------------------------------------------------- Deads/Bench
 	{
+		slug: 'deads-bench-1',
+		name: 'Deads/Bench #1',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Deads/Bench',
 		order: 1,
 		groups: [
@@ -8536,6 +8594,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'deads-bench-2',
+		name: 'Deads/Bench #2',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Deads/Bench',
 		order: 2,
 		groups: [
@@ -8560,6 +8621,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'deads-bench-3',
+		name: 'Deads/Bench #3',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Deads/Bench',
 		order: 3,
 		groups: [
@@ -8571,6 +8635,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 
 	// ----------------------------------------------------------------- Lower Body
 	{
+		slug: 'lower-body-1',
+		name: 'Lower Body #1',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Lower Body',
 		order: 1,
 		groups: [
@@ -8581,6 +8648,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'lower-body-2',
+		name: 'Lower Body #2',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Lower Body',
 		order: 2,
 		groups: [
@@ -8591,6 +8661,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'lower-body-3',
+		name: 'Lower Body #3',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'Lower Body',
 		order: 3,
 		groups: [
@@ -8603,6 +8676,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 
 	// ------------------------------------------------------------------- DB Only
 	{
+		slug: 'db-only-1',
+		name: 'DB Only #1',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'DB Only',
 		order: 1,
 		groups: [
@@ -8625,6 +8701,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'db-only-2',
+		name: 'DB Only #2',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'DB Only',
 		order: 2,
 		groups: [
@@ -8638,6 +8717,9 @@ const standaloneWorkouts: StandaloneWorkoutInput[] = [
 		],
 	},
 	{
+		slug: 'db-only-3',
+		name: 'DB Only #3',
+		collection: STRENGTH_ON_THE_GO_SLUG,
 		category: 'DB Only',
 		order: 3,
 		groups: [
@@ -8675,10 +8757,10 @@ const STRENGTH_ON_THE_GO = {
 };
 
 /**
- * Seed the standalone "on the go" workouts. Upserts any new exercise names into
- * the shared catalog and the collection, then creates each workout (skipping
- * any that already exist by collection + category + order, to preserve user
- * sessions).
+ * Seed the on-demand workout catalog (curated standalone workouts). Upserts
+ * any new exercise names into the exercise catalog and the collections, then
+ * creates each workout, skipping any whose slug already exists. An existing
+ * workout is never rewritten: completed sets cascade from its template sets.
  */
 async function seedStandaloneWorkouts(): Promise<void> {
 	const exerciseNames = collectStandaloneExerciseNames(standaloneWorkouts);
@@ -8693,25 +8775,26 @@ async function seedStandaloneWorkouts(): Promise<void> {
 		`  Upserted ${exerciseNames.size} exercise names for standalone workouts`,
 	);
 
-	// Every workout below belongs to "Strength on the Go". The migration that
-	// introduced collections created this row; the seed owns its copy.
+	// The migration that introduced collections created this row; the seed
+	// owns its copy. A workout may also belong to no collection.
 	const collection = await prisma.standaloneCollection.upsert({
 		where: { slug: STRENGTH_ON_THE_GO_SLUG },
 		update: STRENGTH_ON_THE_GO,
 		create: { slug: STRENGTH_ON_THE_GO_SLUG, ...STRENGTH_ON_THE_GO },
 	});
 
+	const collectionIds = new Map([[STRENGTH_ON_THE_GO_SLUG, collection.id]]);
+	const collectionId = (slug: string): string => {
+		const id = collectionIds.get(slug);
+		if (!id) throw new Error(`Unknown standalone collection "${slug}"`);
+		return id;
+	};
+
 	let created = 0;
 	let skipped = 0;
 	for (const workout of standaloneWorkouts) {
 		const existing = await prisma.standaloneWorkout.findUnique({
-			where: {
-				collectionId_category_order: {
-					collectionId: collection.id,
-					category: workout.category,
-					order: workout.order,
-				},
-			},
+			where: { slug: workout.slug },
 		});
 		if (existing) {
 			skipped++;
@@ -8720,7 +8803,9 @@ async function seedStandaloneWorkouts(): Promise<void> {
 
 		await prisma.standaloneWorkout.create({
 			data: {
-				collectionId: collection.id,
+				slug: workout.slug,
+				name: workout.name,
+				collectionId: workout.collection ? collectionId(workout.collection) : null,
 				category: workout.category,
 				order: workout.order,
 				groups: {

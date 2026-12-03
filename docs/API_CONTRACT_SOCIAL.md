@@ -272,8 +272,9 @@ interface Post {
     completed a workout from <collectionName>" (e.g. "Strength on the Go") for
     a standalone one. At most one of the two is set. When both are `null`,
     render "<author name> completed a workout": that is a share of the
-    author's own custom workout, whose name is never shared, or a standalone
-    share made by an older server build. `workout: null` means the post shares nothing.
+    author's own custom workout, whose name is never shared, a curated
+    workout that belongs to no collection, or a standalone share made by an
+    older server build. `workout: null` means the post shares nothing.
     The wording is the app's, so it can be localized. Older app builds ignore
     `collectionName` and keep their wording.
   - **What it never shows:** sets, weights, notes, week/day or duration. Only

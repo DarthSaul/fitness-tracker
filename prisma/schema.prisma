@@ -636,13 +636,21 @@ model StandaloneCollection {
   workouts StandaloneWorkout[]
 }
 
-// A workout is CURATED (in a collection, no owner) or user-owned ("My
-// Workouts": an owner and a name, no collection/category/order). Raw CHECK
-// "StandaloneWorkout_curated_or_owned" enforces the split. An owned workout
-// that has sessions is never deleted or edited in place: it gets archivedAt,
-// so the sessions keep the exact template they were logged against.
+// A workout is CURATED (the on-demand workout catalog: no owner, a name, a
+// slug, a category and an order, and optionally a collection) or user-owned
+// ("My Workouts": an owner and a name, no collection/category/order/slug).
+// Raw CHECKs "StandaloneWorkout_curated_or_owned" and
+// "StandaloneWorkout_slug_curated_only" enforce the split. A raw partial
+// unique index, "StandaloneWorkout_curated_no_collection_category_order_key",
+// keeps (category, order) unique among curated workouts outside any
+// collection, which @@unique below can't see (NULLs are distinct). An owned
+// workout that has sessions is never deleted or edited in place: it gets
+// archivedAt, so the sessions keep the exact template they were logged against.
 model StandaloneWorkout {
   id           String                  @id @default(cuid())
+  // Curated only, write-once (slugify, like Exercise.slug): deep links are
+  // filed under it, so a renamed workout keeps its slug.
+  slug         String?                 @unique
   collectionId String?
   category     String?
   order        Int?
