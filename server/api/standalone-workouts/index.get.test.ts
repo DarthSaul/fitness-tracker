@@ -60,7 +60,7 @@ describe('GET /api/standalone-workouts', () => {
     })
   })
 
-  test('with no params, returns only Strength on the Go, same fields as before plus collection', async () => {
+  test('with no params, returns only Strength on the Go, same fields as before plus collection and slug', async () => {
     mockFindMany.mockResolvedValueOnce(mockWorkouts)
 
     const event = makeEvent()
@@ -72,6 +72,7 @@ describe('GET /api/standalone-workouts', () => {
       orderBy: [{ category: 'asc' }, { order: 'asc' }],
       select: {
         id: true,
+        slug: true,
         category: true,
         order: true,
         name: true,

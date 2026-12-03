@@ -10,7 +10,7 @@ defineRouteMeta({
       { name: 'category', in: 'query', required: false, schema: { type: 'string' }, description: 'Filter to a single category within the collection (e.g. "Upper Push").' },
     ],
     responses: {
-      200: { description: 'Array of standalone workout summaries (id, category, order, name, description, createdAt, group count, and collection { slug, name })' },
+      200: { description: 'Array of standalone workout summaries (id, slug, category, order, name, description, createdAt, group count, and collection { slug, name })' },
       400: { description: 'Invalid collection or category parameter' },
       401: { description: 'Unauthorized' },
       500: { description: 'Internal server error' },
@@ -43,6 +43,7 @@ export default defineEventHandler(async (event) => {
       orderBy: [{ category: 'asc' }, { order: 'asc' }],
       select: {
         id: true,
+        slug: true,
         category: true,
         order: true,
         name: true,

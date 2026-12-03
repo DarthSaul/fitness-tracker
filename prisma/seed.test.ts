@@ -2,6 +2,7 @@ import { describe, test, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve, dirname } from 'node:path'
+import { slugify } from '../shared/utils/slug'
 
 const seedSource = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'seed.ts'), 'utf-8')
 
@@ -60,13 +61,52 @@ describe('seed.ts standalone collections', () => {
     expect(seedSource).toMatch(/prisma\.standaloneCollection\.upsert\(\{\s*where: \{ slug: STRENGTH_ON_THE_GO_SLUG \}/)
   })
 
-  test('keys standalone workouts on (collectionId, category, order), never the dropped (category, order)', () => {
-    expect(seedSource).toMatch(/collectionId_category_order: \{\s*collectionId: collection\.id,/)
+  test('keys standalone workouts on their write-once slug, never on collection + category + order', () => {
+    expect(seedSource).toMatch(/prisma\.standaloneWorkout\.findUnique\(\{\s*where: \{ slug: workout\.slug \}/)
+    expect(seedSource).not.toMatch(/collectionId_category_order/)
     expect(seedSource).not.toMatch(/\bcategory_order\b/)
   })
 
-  test('files every new standalone workout under the collection', () => {
+  test('skips an existing workout and never updates one (completed sets cascade from template sets)', () => {
+    expect(seedSource).not.toMatch(/prisma\.standaloneWorkout\.(update|upsert)\(/)
+  })
+
+  test('creates each workout with its slug, name, optional collection, category and order', () => {
     const createBlock = seedSource.slice(seedSource.indexOf('prisma.standaloneWorkout.create('))
-    expect(createBlock.slice(0, 200)).toMatch(/collectionId: collection\.id/)
+    expect(createBlock.slice(0, 400)).toMatch(
+      /slug: workout\.slug,\s*name: workout\.name,\s*collectionId: workout\.collection \? collectionId\(workout\.collection\) : null,\s*category: workout\.category,\s*order: workout\.order,/,
+    )
+  })
+
+  test('the input type keeps category and order required and makes collection optional', () => {
+    const type = seedSource.slice(seedSource.indexOf('interface StandaloneWorkoutInput {'))
+    const body = type.slice(0, type.indexOf('}'))
+    expect(body).toMatch(/\bslug: string;/)
+    expect(body).toMatch(/\bname: string;/)
+    expect(body).toMatch(/\bcollection\?: string;/)
+    expect(body).toMatch(/\bcategory: string;/)
+    expect(body).toMatch(/\border: number;/)
+  })
+})
+
+describe('seed.ts standalone workout names and slugs', () => {
+  const entries = [...seedSource.matchAll(
+    /\{\s*slug: '([^']+)',\s*name: '([^']+)',\s*collection: STRENGTH_ON_THE_GO_SLUG,\s*category: '([^']+)',\s*order: (\d+),/g,
+  )].map(([, slug, name, category, order]) => ({ slug: slug!, name: name!, category: category!, order: Number(order) }))
+
+  test('all 24 existing workouts are named and slugged, and none is added', () => {
+    expect(entries).toHaveLength(24)
+    expect(seedSource.match(/^\t\tcategory: '/gm)).toHaveLength(24)
+  })
+
+  test('name and slug are what the migration backfills: "<category> #<order>" and slugify(name)', () => {
+    for (const e of entries) {
+      expect(e.name).toBe(`${e.category} #${e.order}`)
+      expect(e.slug).toBe(slugify(e.name))
+    }
+  })
+
+  test('slugs are unique', () => {
+    expect(new Set(entries.map((e) => e.slug)).size).toBe(entries.length)
   })
 })

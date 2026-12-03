@@ -51,8 +51,9 @@ export interface PostPayload {
   /**
    * A shared workout, as text-only data: null when the post shares none.
    * A program workout has programName; a standalone one has collectionName
-   * (e.g. "Strength on the Go"), which is null only on a share made by the
-   * previous deploy after the backfill ran. The other is always null.
+   * (e.g. "Strength on the Go"), which is null for a custom workout, a
+   * curated workout in no collection, or a share made by the previous deploy
+   * after the backfill ran. The other is always null.
    */
   workout: { programName: string | null, collectionName: string | null } | null
 }

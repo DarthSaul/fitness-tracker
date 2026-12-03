@@ -9,9 +9,11 @@ routes unchanged, with the same ids.
 |---|---|---|
 | `origin` | `CURATED` | `USER` (`AI` is reserved for later) |
 | Who can see it | everyone | its owner only; anyone else gets `404` |
-| `collection`, `category`, `order` | set | `null` |
-| `name` | may be `null` | always set |
-| Listed by | `GET /api/standalone-workouts` | `GET /api/standalone-workouts/mine` |
+| `category`, `order` | set | `null` |
+| `collection` | set, or `null` for a workout in no collection | `null` |
+| `name` | always set | always set |
+| `slug` | always set | `null` |
+| Listed by | `GET /api/catalog` (all) or `GET /api/standalone-workouts` (one collection) | `GET /api/standalone-workouts/mine` |
 
 A workout can also be built while logging it: see [Freestyle](#freestyle).
 Out of scope for now: AI generation, and sharing a workout template with
@@ -128,7 +130,10 @@ not startable.
 ## Where custom workouts appear
 
 The embeds below now carry `origin`. For a custom workout, `category`,
-`order` and `collection` are `null`; label it by `name`.
+`order` and `collection` are `null`. Label every workout by `name`, custom
+or curated. A curated workout may also have `collection: null`
+(`API_CONTRACT_ON_DEMAND_CATALOG.md`), so `collection` doesn't tell the two
+apart: `origin` does.
 
 | Route | Field |
 |---|---|

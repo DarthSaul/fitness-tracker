@@ -41,9 +41,9 @@ describe('resolveBreadcrumbs', () => {
     })
 
     test('standalone-workouts hangs off Home', () => {
-      expect(resolveBreadcrumbs('standalone-workouts', 'Strength on the Go')).toEqual([
+      expect(resolveBreadcrumbs('standalone-workouts', 'On Demand')).toEqual([
         { label: 'Home', to: '/home' },
-        { label: 'Strength on the Go' },
+        { label: 'On Demand' },
       ])
     })
   })
@@ -57,10 +57,10 @@ describe('resolveBreadcrumbs', () => {
       ])
     })
 
-    test('a standalone workout carries Home → Strength on the Go', () => {
+    test('a standalone workout carries Home → On Demand', () => {
       expect(resolveBreadcrumbs('standalone-workouts-id', 'Full Body A')).toEqual([
         { label: 'Home', to: '/home' },
-        { label: 'Strength on the Go', to: '/standalone-workouts' },
+        { label: 'On Demand', to: '/standalone-workouts' },
         { label: 'Full Body A' },
       ])
     })

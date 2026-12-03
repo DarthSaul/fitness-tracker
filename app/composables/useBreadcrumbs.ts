@@ -28,7 +28,7 @@ const PARENTS: Record<string, Crumb[]> = {
   'standalone-workouts': [{ label: 'Home', to: '/home' }],
   'standalone-workouts-id': [
     { label: 'Home', to: '/home' },
-    { label: 'Strength on the Go', to: '/standalone-workouts' },
+    { label: 'On Demand', to: '/standalone-workouts' },
   ],
   'feedback': [{ label: 'Settings', to: '/settings' }],
   'pt-routines': [{ label: 'Settings', to: '/settings' }],
