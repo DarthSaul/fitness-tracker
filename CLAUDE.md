@@ -657,9 +657,9 @@ Client contract: `docs/API_CONTRACT_CUSTOM_WORKOUTS.md`.
 - [x] API (`feat-custom-workouts`): ownership and archive columns, the
       visibility rule on every standalone lookup, `GET …/mine`, `POST`, `PUT`
       and `DELETE /api/standalone-workouts`
-- [ ] Apply migration `20261201120000_custom_standalone_workouts` to the
-      hosted DB before merging (after PR #163's four, and once #163's deploy
-      is live: it includes the last re-run of the share backfill)
+- [x] Apply migration `20261201120000_custom_standalone_workouts` to the
+      hosted DB: applied 2026-12-01 at 05:31 UTC, after PR #163's four. It
+      included the last re-run of the share backfill.
 - [ ] iOS: My Workouts list, builder (on `GET /api/exercises` filters), edit
       and delete. Decode `category` / `order` / `collection` as optional in
       every standalone embed. Tracked in the app repo.
@@ -683,9 +683,10 @@ contract: `docs/API_CONTRACT_ON_DEMAND_CATALOG.md`.
 - [x] API (`feat/on-demand-catalog`): `slug`, backfilled `name`, optional
       collection for curated rows, `GET /api/catalog`; web On Demand page
       reads it
-- [ ] Apply migration `20261203120000_on_demand_catalog` to the hosted DB
-      before merging. Expand-only, but its CHECK makes the previous seed
-      (no `name`/`slug`) fail, so don't run an old branch's seed after it.
+- [x] Apply migration `20261203120000_on_demand_catalog` to the hosted DB:
+      applied 2026-12-03 at 23:57 UTC, before merging. Expand-only, but its
+      CHECK makes the previous seed (no `name`/`slug`) fail, so don't run an
+      old branch's seed against it.
 - [ ] iOS: title workouts from `name`, use `GET /api/catalog`, and decode
       `collection` as optional in every standalone embed. Tracked in the app
       repo.
