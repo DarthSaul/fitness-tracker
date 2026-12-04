@@ -21,7 +21,7 @@ it as "Last updated", and `User.termsVersion` / `User.termsAcceptedAt` record
 which version each user accepted and when. Both columns stay null until the
 user accepts.
 
-**The flow:**
+**The flow** (client contract: [`API_CONTRACT_TERMS_OF_USE.md`](../API_CONTRACT_TERMS_OF_USE.md)):
 
 1. The client reads `terms` on `GET /api/auth/me`:
    `{ currentVersion, acceptedVersion, acceptedAt, accepted }`.
