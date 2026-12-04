@@ -701,11 +701,12 @@ reps in a set". Client contract: `docs/API_CONTRACT_BODYWEIGHT_EXERCISES.md`.
 - [x] Schema, catalog, API and web (`feat/bodyweight-exercises`): migration
       `20261204120000_exercise_load_type` (expand-only, backfills from
       `equipment`), 15 new bodyweight catalog exercises and 16 new core ones
-- [ ] Apply the migration to the hosted DB **before merging**, then run
-      `pnpm catalog:create-missing -- --apply` to add the 31 new rows, then
-      `pnpm catalog:details` as a dry run; if it reports updates (stale
-      `equipment` or `loadType` on existing rows), run
-      `pnpm catalog:details -- --apply`
+- [x] Apply the migration to the hosted DB: applied 2026-12-04, before
+      merging. `catalog:create-missing --apply` then created 36 rows: this
+      PR's 31 plus the 5 from #167 (3 core, KB Renegade Rows, KB Goblet
+      Curls) that production never got. Those 5 still need their MoveKit
+      clips attached (`scripts/media/attach.ts`). `catalog:details` reported
+      all 123 rows up to date.
 - [ ] iOS: hide weight and chart `bestReps` when `loadType` is
       `BODYWEIGHT`. Tracked in the app repo.
 
