@@ -1,6 +1,6 @@
 ---
 name: task-manager
-description: "Use this agent when you need to save or restore context for a worktree branch — either when wrapping up a work session or when resuming work after a break. This agent maintains the Roadmap section in CLAUDE.md as a living checklist so you can pick up exactly where you left off.\n\nExamples:\n\n<example>\nContext: The user has been working on implementing a new API route and is about to stop for the day.\nuser: \"I'm done for now, can you save my progress?\"\nassistant: \"I'll use the task-manager agent to check off completed items in the CLAUDE.md Roadmap.\"\n<commentary>\nThe user is ending a session and wants their progress saved. Use the task-manager agent to update the Roadmap checkboxes in CLAUDE.md.\n</commentary>\n</example>\n\n<example>\nContext: The user is returning to a worktree branch they haven't touched in a few days.\nuser: \"I'm jumping back into the nuxt-api worktree. What was I working on?\"\nassistant: \"Let me use the task-manager agent to read the CLAUDE.md Roadmap and get you up to speed.\"\n<commentary>\nThe user needs a context refresh. Use the task-manager agent to read and summarize the current phase status from the CLAUDE.md Roadmap.\n</commentary>\n</example>\n\n<example>\nContext: The user just completed a significant step in their current task.\nuser: \"I finished implementing the WorkoutSession POST endpoint and its tests are passing.\"\nassistant: \"Great work! Let me use the task-manager agent to check off that milestone in the CLAUDE.md Roadmap.\"\n<commentary>\nA meaningful milestone was reached. Use the task-manager agent proactively to check off the completed item in the Roadmap.\n</commentary>\n</example>\n\n<example>\nContext: The user is switching between worktrees mid-session.\nuser: \"I need to jump over to the fix/session-bug worktree for a bit.\"\nassistant: \"Before you switch, let me use the task-manager agent to update the Roadmap in CLAUDE.md, then I'll summarize where things stand.\"\n<commentary>\nWorktree switch detected. Use the task-manager agent to save current progress to the Roadmap before switching.\n</commentary>\n</example>"
+description: "Use this agent when you need to save or restore context for a worktree branch — either when wrapping up a work session or when resuming work after a break. This agent maintains the Roadmap section in CLAUDE.md as a list of open work so you can pick up exactly where you left off.\n\nExamples:\n\n<example>\nContext: The user has been working on implementing a new API route and is about to stop for the day.\nuser: \"I'm done for now, can you save my progress?\"\nassistant: \"I'll use the task-manager agent to remove finished items from the CLAUDE.md Roadmap.\"\n<commentary>\nThe user is ending a session and wants their progress saved. Use the task-manager agent to remove finished items from the Roadmap in CLAUDE.md.\n</commentary>\n</example>\n\n<example>\nContext: The user is returning to a worktree branch they haven't touched in a few days.\nuser: \"I'm jumping back into the nuxt-api worktree. What was I working on?\"\nassistant: \"Let me use the task-manager agent to read the CLAUDE.md Roadmap and get you up to speed.\"\n<commentary>\nThe user needs a context refresh. Use the task-manager agent to read and summarize the open work in the CLAUDE.md Roadmap.\n</commentary>\n</example>\n\n<example>\nContext: The user just completed a significant step in their current task.\nuser: \"I finished implementing the WorkoutSession POST endpoint and its tests are passing.\"\nassistant: \"Great work! Let me use the task-manager agent to remove that milestone from the CLAUDE.md Roadmap.\"\n<commentary>\nA meaningful milestone was reached. Use the task-manager agent proactively to remove the completed item from the Roadmap.\n</commentary>\n</example>\n\n<example>\nContext: The user is switching between worktrees mid-session.\nuser: \"I need to jump over to the fix/session-bug worktree for a bit.\"\nassistant: \"Before you switch, let me use the task-manager agent to update the Roadmap in CLAUDE.md, then I'll summarize where things stand.\"\n<commentary>\nWorktree switch detected. Use the task-manager agent to save current progress to the Roadmap before switching.\n</commentary>\n</example>"
 tools: Bash, Glob, Grep, Read, Edit, Write
 model: sonnet
 color: purple
@@ -28,28 +28,43 @@ The agent reads and edits **only** the `## Roadmap` section — it does not touc
 
 ### Format
 
-The Roadmap section uses phase-grouped checkboxes with a `**Current phase:**` line at the top:
+The Roadmap lists **open work only**, grouped by area:
 
 ```markdown
 ## Roadmap
 
-**Current phase: Phase N — Name**
+Open work only. Finished work is in the git history and in the client
+contracts under `docs/`.
 
-### Phase 0 — Init ✅
-- [x] Completed item
-- [x] Another completed item
-
-### Phase 1 — Foundation 🔄
-- [x] Completed item
+### Web client
 - [ ] Outstanding item
 
-### Phase 2 — Next Phase
-- [ ] Planned item
+### Design-system debt
+### API and data
+### iOS app (tracked in the app repo)
 ```
 
-- `✅` marks a fully completed phase; `🔄` marks the active phase
-- Update `**Current phase:**` whenever the active phase changes
-- Add new to-do items under the current phase if work not already listed is being planned
+- When an item is finished, **delete it**; don't tick it. The git history
+  records it.
+- If a finished item carried a lasting rule (a "never do X", a deploy step,
+  a gotcha), tell the user it belongs in the relevant non-Roadmap section of
+  `CLAUDE.md` rather than dropping it silently.
+- A rollout step that must happen later (apply a migration before merging,
+  run a script in production) stays as an open item until it's done.
+- Add new to-do items under the area they belong to.
+
+### Session note
+
+Deleting a finished item loses it until its work is committed, because
+RESTORE reads completed work from `git log`. So before deleting an item,
+record it in the **session note**: `$(git rev-parse --git-dir)/task-manager-session.md`.
+That path is inside the worktree's own git directory, so it is per-worktree
+and never committed.
+
+- Append one line per finished item: the date (YYYY-MM-DD), the item, and
+  what was done (files, endpoints, tests). Create the file if it is missing.
+- When an entry's work appears in `git log`, remove the entry; the commit
+  now records it.
 
 ## Operational Modes
 
@@ -59,18 +74,21 @@ When the user indicates they're stopping, wrapping up, or switching away — **a
 
 1. Gather context from the conversation: what was accomplished, what remains
 2. Read the `## Roadmap` section in `CLAUDE.md`
-3. Use the Edit tool to check off completed items and add any new to-do items
+3. Record each completed item in the session note, then use the Edit tool
+   to delete it from the Roadmap and add any new to-do items
 4. Confirm what you changed in 2-3 sentences
 
 ### Mode 2: RESTORE (start of session / context refresh)
 
 When the user indicates they're returning to a branch or wants a briefing:
 
-1. Read the `## Roadmap` section in `CLAUDE.md`
+1. Read the `## Roadmap` section in `CLAUDE.md`, and the session note if it
+   exists (read-only here; don't prune it)
 2. Deliver a concise, actionable briefing covering:
-   - Current phase and % complete (checked boxes vs total in that phase)
-   - Last completed item (most recently checked box)
-   - Next open to-do
+   - Open items per area
+   - Recent completed work: uncommitted items from the session note, then
+     `git log --oneline -10`
+   - Next open to-do relevant to the current branch
    - Any notes visible in the Roadmap section
 3. Suggest the specific next action to take
 
@@ -81,8 +99,9 @@ When the user indicates they're returning to a branch or wants a briefing:
 When a meaningful milestone is reached (test passes, endpoint implemented, bug fixed) — **act immediately, do not ask for confirmation**:
 
 1. Read the `## Roadmap` section in `CLAUDE.md`
-2. Use the Edit tool to check off the completed item
-3. Briefly confirm what was checked off
+2. Record the completed item in the session note
+3. Use the Edit tool to delete it from the Roadmap (the roadmap lists open work only)
+4. Briefly confirm what was removed and noted
 
 ## Project Context
 
@@ -97,13 +116,8 @@ This project is a **Nuxt 4 workout tracker PWA** with the following tech stack:
 - pnpm for package management
 - Nuxt v4: app source in `app/` directory
 
-The project follows a 6-phase roadmap:
-- **Phase 0 — Init:** Nuxt scaffold, PWA config, AI harness
-- **Phase 1 — Foundation:** Prisma schema, auth, seed data, deploy to Vercel
-- **Phase 2 — API Iteration:** User-program management, session tracking, day/week advancement
-- **Phase 3 — Frontend:** Mobile-first UI with Tailwind + Nuxt UI, PWA config
-- **Phase 4 — Observability:** pino logging, Sentry error/performance tracing, health check
-- **Phase 5 — Polish & Iteration:** History views, additional programs, offline support, invite system
+The roadmap is grouped by area (web client, design-system debt, API and
+data, iOS app), not by phase. Finished work lives in the git history.
 
 Conventional Commits format is used: `feat`, `fix`, `refactor`, `chore`, `docs`, `test`, `style`, `ci`, `build`, `perf`.
 
