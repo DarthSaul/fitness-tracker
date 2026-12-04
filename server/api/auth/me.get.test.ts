@@ -1,6 +1,7 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
 import handler from './me.get'
+import { TERMS_VERSION } from '../../../shared/utils/terms'
 
 const mockFindUniqueUser = (prisma as typeof prisma).user.findUnique as ReturnType<typeof vi.fn>
 const mockCreateError = createError as ReturnType<typeof vi.fn>
@@ -27,6 +28,8 @@ const mockUser = {
   weeklyWorkoutGoalEnabled: true,
   weeklyWorkoutGoal: 4,
   weekStartDay: 'MONDAY',
+  termsVersion: null as string | null,
+  termsAcceptedAt: null as Date | null,
 }
 
 describe('GET /api/auth/me', () => {
@@ -44,14 +47,15 @@ describe('GET /api/auth/me', () => {
     mockFindUniqueUser.mockResolvedValueOnce(mockUser)
 
     const event = makeEvent()
-    const result = await (handler as unknown as (e: typeof event) => Promise<typeof mockUser>)(event)
+    const result = await (handler as unknown as (e: typeof event) => Promise<Record<string, unknown>>)(event)
 
-    expect(result).toEqual(mockUser)
+    const { termsVersion: _v, termsAcceptedAt: _a, ...profile } = mockUser
+    expect(result).toEqual({ ...profile, terms: { currentVersion: TERMS_VERSION, acceptedVersion: null, acceptedAt: null, accepted: false } })
     expect(result).toMatchObject({ showActiveProgram: false, showWorkoutCount: true })
     expect(result).toMatchObject({ weeklyWorkoutGoalEnabled: true, weeklyWorkoutGoal: 4, weekStartDay: 'MONDAY' })
     expect(mockFindUniqueUser).toHaveBeenCalledWith({
       where: { id: 'user001' },
-      select: { id: true, email: true, name: true, avatarUrl: true, ptRoutineInWorkout: true, profileVisibility: true, username: true, bio: true, showActiveProgram: true, showWorkoutCount: true, weeklyWorkoutGoalEnabled: true, weeklyWorkoutGoal: true, weekStartDay: true },
+      select: { id: true, email: true, name: true, avatarUrl: true, ptRoutineInWorkout: true, profileVisibility: true, username: true, bio: true, showActiveProgram: true, showWorkoutCount: true, weeklyWorkoutGoalEnabled: true, weeklyWorkoutGoal: true, weekStartDay: true, termsVersion: true, termsAcceptedAt: true },
     })
   })
 
@@ -88,5 +92,30 @@ describe('GET /api/auth/me', () => {
     const thrown = await (handler as unknown as (e: typeof event) => Promise<unknown>)(event).catch((e: unknown) => e) as { statusCode: number }
 
     expect(thrown.statusCode).toBe(404)
+  })
+
+  describe('terms: the Terms of Use acceptance state', () => {
+    const acceptedAt = new Date('2026-12-03T09:00:00.000Z')
+    const termsOf = async (termsVersion: string | null, termsAcceptedAt: Date | null) => {
+      mockFindUniqueUser.mockResolvedValueOnce({ ...mockUser, termsVersion, termsAcceptedAt })
+      const event = makeEvent()
+      const result = await (handler as unknown as (e: typeof event) => Promise<Record<string, unknown>>)(event)
+      // The stored columns are reshaped, never returned raw.
+      expect(result).not.toHaveProperty('termsVersion')
+      expect(result).not.toHaveProperty('termsAcceptedAt')
+      return result.terms
+    }
+
+    test('never accepted → accepted false, nothing recorded, the current version to show', async () => {
+      expect(await termsOf(null, null)).toEqual({ currentVersion: TERMS_VERSION, acceptedVersion: null, acceptedAt: null, accepted: false })
+    })
+
+    test('accepted the current version → accepted true, with when', async () => {
+      expect(await termsOf(TERMS_VERSION, acceptedAt)).toEqual({ currentVersion: TERMS_VERSION, acceptedVersion: TERMS_VERSION, acceptedAt, accepted: true })
+    })
+
+    test('accepted an outdated version → accepted false, keeping what was accepted', async () => {
+      expect(await termsOf('2020-01-01', acceptedAt)).toEqual({ currentVersion: TERMS_VERSION, acceptedVersion: '2020-01-01', acceptedAt, accepted: false })
+    })
   })
 })

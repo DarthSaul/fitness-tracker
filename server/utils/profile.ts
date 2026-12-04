@@ -1,4 +1,5 @@
 import type { Prisma, WeekStartDay } from '@prisma/client'
+import { termsSelect, termsState, type TermsState } from './terms'
 
 /**
  * The signed-in user's own profile and settings, as GET and PATCH
@@ -20,7 +21,21 @@ export const meSelect = {
   weeklyWorkoutGoalEnabled: true,
   weeklyWorkoutGoal: true,
   weekStartDay: true,
+  // Terms of Use acceptance; returned reshaped as `terms` by toMePayload.
+  ...termsSelect,
 } satisfies Prisma.UserSelect
+
+/**
+ * A meSelect row as /api/auth/me returns it: the stored terms columns become
+ * `terms` (TermsState), which also carries the current version, so a client
+ * learns from the one call it already makes whether to show the terms.
+ */
+export function toMePayload<T extends { termsVersion: string | null; termsAcceptedAt: Date | null }>(
+  user: T,
+): Omit<T, 'termsVersion' | 'termsAcceptedAt'> & { terms: TermsState } {
+  const { termsVersion, termsAcceptedAt, ...rest } = user
+  return { ...rest, terms: termsState({ termsVersion, termsAcceptedAt }) }
+}
 
 export const BIO_MAX = 100
 

@@ -10,7 +10,7 @@ defineRouteMeta({
   openAPI: {
     tags: ['Auth'],
     summary: 'Update current user settings',
-    description: 'Updates the authenticated user\'s profile settings. Send at least one of: `ptRoutineInWorkout` (whether PT routines are shown in the active workout view) `profileVisibility` (`PUBLIC` or `PRIVATE` — who can see the user\'s posts), `username` (3–30 of a–z, 0–9, "_" and "."; stored lowercase, a leading "@" dropped; unique), `bio` (up to 100 code points; blank or null clears it), and `showActiveProgram` / `showWorkoutCount` (whether people who can see the user\'s posts also see their active program\'s name and completed workout count on the profile; both default to true), and the private weekly goal (docs/API_CONTRACT_WEEKLY_GOAL.md): `weeklyWorkoutGoalEnabled` (boolean; false disables, and is also "remove"), `weeklyWorkoutGoal` (integer 1–7, kept while disabled) and `weekStartDay` (SUNDAY…SATURDAY). Switching from PRIVATE to PUBLIC accepts every pending follow request.',
+    description: 'Updates the authenticated user\'s profile settings. Send at least one of: `ptRoutineInWorkout` (whether PT routines are shown in the active workout view) `profileVisibility` (`PUBLIC` or `PRIVATE` — who can see the user\'s posts), `username` (3–30 of a–z, 0–9, "_" and "."; stored lowercase, a leading "@" dropped; unique), `bio` (up to 100 code points; blank or null clears it), and `showActiveProgram` / `showWorkoutCount` (whether people who can see the user\'s posts also see their active program\'s name and completed workout count on the profile; both default to true), and the private weekly goal (docs/API_CONTRACT_WEEKLY_GOAL.md): `weeklyWorkoutGoalEnabled` (boolean; false disables, and is also "remove"), `weeklyWorkoutGoal` (integer 1–7, kept while disabled) and `weekStartDay` (SUNDAY…SATURDAY). Switching from PRIVATE to PUBLIC accepts every pending follow request. Once the server enforces the Terms of Use (NUXT_TERMS_ENFORCED=true; off today), setting a non-empty `bio` requires the current version to be accepted (403 `terms_not_accepted`, see POST /api/terms/accept); clearing one never does.',
     requestBody: {
       required: true,
       content: {
@@ -33,9 +33,10 @@ defineRouteMeta({
       },
     },
     responses: {
-      200: { description: 'The updated profile: the same fields as GET /api/auth/me (id, email, name, avatarUrl, ptRoutineInWorkout, profileVisibility, username, bio, showActiveProgram, showWorkoutCount, weeklyWorkoutGoalEnabled, weeklyWorkoutGoal, weekStartDay)' },
+      200: { description: 'The updated profile: the same fields as GET /api/auth/me (id, email, name, avatarUrl, ptRoutineInWorkout, profileVisibility, username, bio, showActiveProgram, showWorkoutCount, weeklyWorkoutGoalEnabled, weeklyWorkoutGoal, weekStartDay, terms)' },
       400: { description: 'Missing or invalid fields, or a reserved username' },
       401: { description: 'Unauthorized' },
+      403: { description: 'Only while NUXT_TERMS_ENFORCED=true (off today): a non-empty `bio` from a user who has not accepted the current Terms of Use: `data: { code: "terms_not_accepted", currentVersion }`' },
       404: { description: 'User not found' },
       409: { description: 'Username taken' },
       500: { description: 'Internal server error' },
@@ -72,6 +73,9 @@ export default defineEventHandler(async (event) => {
     // Every account has a username, so it can be changed but not cleared.
     if ('username' in body) data.username = parseUsername(body.username)
     if ('bio' in body) data.bio = parseBio(body.bio)
+    // A bio is user-generated content: setting one needs the current terms
+    // (App Store Guideline 1.2). Clearing one removes content, so it never does.
+    if (data.bio) await assertTermsAccepted(userId)
     // Weekly goal (docs/weekly-goal/SPEC-weekly-goal.md): disabling writes only the
     // toggle, so the number survives and re-enabling restores it.
     if ('weeklyWorkoutGoal' in body) data.weeklyWorkoutGoal = parseWeeklyWorkoutGoal(body.weeklyWorkoutGoal)
@@ -124,7 +128,7 @@ export default defineEventHandler(async (event) => {
     })
 
     pushAfterCommit(event, notifications)
-    return updated
+    return toMePayload(updated)
   } catch (error) {
     if ((error as { statusCode?: number }).statusCode) throw error
     // The only unique column this update can write is username.

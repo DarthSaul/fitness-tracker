@@ -46,7 +46,8 @@ const CONTACT = 'graves.saul@gmail.com'
       DR. DUMBBELL is a workout tracker for people following a structured
       strength program. This policy explains what data the app collects, how it
       is used, and the choices you have. It applies to the web app and the
-      iOS app.
+      iOS app. The rules for using the app and posting in it are in our
+      <NuxtLink to="/terms" class="text-tint hover:underline">Terms of Use</NuxtLink>.
     </p>
 
     <section class="mt-10">

@@ -16,7 +16,8 @@ import { postSelect, toPostPayloads, parsePageQuery, pageWhere, newestFirst, par
 import { parseReportInput } from './server/utils/reports'
 import { parseApnsDeviceToken } from './server/utils/device-tokens'
 import { parseUsername, normalizeUsername, usernameProblem } from './server/utils/usernames'
-import { meSelect, parseBio, parseWeeklyWorkoutGoal, parseWeekStartDay, WEEK_START_DAYS } from './server/utils/profile'
+import { meSelect, toMePayload, parseBio, parseWeeklyWorkoutGoal, parseWeekStartDay, WEEK_START_DAYS } from './server/utils/profile'
+import { assertTermsAccepted, termsSelect, termsState } from './server/utils/terms'
 import { weekBounds, parseTimeZoneParam, completedWorkoutsBetween } from './server/utils/week'
 import { notificationSelect, toNotificationPayload, inboxWhere, notificationKeys } from './server/utils/notifications'
 import { CUSTOM_WORKOUT_LIMITS, usableStandaloneWorkout, standaloneWorkoutDetailInclude, parseCustomWorkoutInput, assertCatalogExercises, assertCatalogExerciseIds, customWorkoutGroupsCreate, localDateUtc, lockOwnedWorkoutForChange, lockUsableStandaloneWorkout, standaloneSessionDetailInclude, loadStandaloneSessionDetail } from './server/utils/standalone-workouts'
@@ -93,7 +94,7 @@ vi.stubGlobal('prisma', {
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
   $executeRaw: vi.fn(),
-  user: { upsert: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  user: { upsert: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
   identity: { findUnique: vi.fn(), create: vi.fn() },
   program: { findMany: vi.fn(), findUnique: vi.fn() },
   programDay: { findUnique: vi.fn(), findFirst: vi.fn() },
@@ -173,6 +174,12 @@ vi.stubGlobal('normalizeUsername', normalizeUsername)
 vi.stubGlobal('usernameProblem', usernameProblem)
 vi.stubGlobal('meSelect', meSelect)
 vi.stubGlobal('parseBio', parseBio)
+vi.stubGlobal('toMePayload', toMePayload)
+// Terms of Use: the real helpers. The guard runs on the prisma mock's
+// user.findUnique, so each gated route's tests set the caller's termsVersion.
+vi.stubGlobal('assertTermsAccepted', assertTermsAccepted)
+vi.stubGlobal('termsSelect', termsSelect)
+vi.stubGlobal('termsState', termsState)
 // Weekly goal: the real parsers (each has its own unit tests).
 vi.stubGlobal('parseWeeklyWorkoutGoal', parseWeeklyWorkoutGoal)
 vi.stubGlobal('parseWeekStartDay', parseWeekStartDay)

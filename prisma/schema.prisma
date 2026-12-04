@@ -232,6 +232,11 @@ model User {
   weeklyWorkoutGoal        Int                @default(3)
   /// First day of the user's week, for the weekly goal and the dashboard's "this week".
   weekStartDay             WeekStartDay       @default(SUNDAY)
+  /// Terms of Use (shared/utils/terms.ts): the version last accepted, and
+  /// when. Null until accepted; posting requires the current version. Raw
+  /// CHECK: both set or both null.
+  termsVersion             String?
+  termsAcceptedAt          DateTime?
 
   identities                Identity[]
   userPrograms              UserProgram[]

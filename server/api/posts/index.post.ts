@@ -10,10 +10,11 @@ defineRouteMeta({
       + 'COMPLETED workouts (ids from GET /api/history) may be shared, once per workout; only its program name (or, for a '
       + 'standalone workout, its collection name; nothing at all for a custom workout or one in no collection) is ever shown. Text may be empty only when there is a photo or a shared workout. '
       + "Who can see it follows the author's profile visibility (PUBLIC: anyone not blocked; PRIVATE: accepted "
-      + 'followers). Rate-limited to 30 posts per hour per user.',
+      + 'followers). Rate-limited to 30 posts per hour per user. Requires the current Terms of Use to be accepted once the server enforces it (NUXT_TERMS_ENFORCED=true; off today, when clients gate in-app on `terms.accepted` from GET /api/auth/me).',
     responses: {
       201: { description: 'Post created' },
       400: { description: 'body missing or not 1–2000 characters (empty allowed with photos or a share); bad photoIds; a photo that is not the caller\'s own unattached upload; both session ids, or a blank one' },
+      403: { description: 'Only while NUXT_TERMS_ENFORCED=true (off today): the caller has not accepted the current Terms of Use: `data: { code: "terms_not_accepted", currentVersion }`. Show the terms, call POST /api/terms/accept, then retry.' },
       404: { description: 'Shared workout not found (or not the caller\'s own)' },
       409: { description: 'Shared workout is not completed, or is already shared' },
       429: { description: 'Too many posts' },
@@ -69,6 +70,7 @@ export default defineEventHandler(async (event): Promise<PostPayload> => {
   const { body, photoIds, share } = parsePostContent(input)
 
   try {
+    await assertTermsAccepted(userId)
     await rateLimitByKey(`post-create:${userId}`, 30, '1 h')
 
     const payload = await prisma.$transaction(async (tx) => {

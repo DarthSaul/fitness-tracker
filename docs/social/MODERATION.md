@@ -7,6 +7,65 @@ Supabase SQL editor.
 **Why it matters:** App Store Guideline 1.2 expects objectionable content to be
 acted on promptly, within 24 hours. A report nobody sees doesn't meet that.
 
+## 0. Terms of Use
+
+Guideline 1.2 also expects users to agree, before they can post, to terms that
+have no tolerance for objectionable content or abusive users. The terms are the
+public page [`/terms`](../../app/pages/terms.vue). They promise what this
+runbook delivers: reports reviewed within 24 hours, violating content removed,
+and the account that posted it removable.
+
+**The version.** `TERMS_VERSION` in `shared/utils/terms.ts` is an ISO date
+(`2026-12-03`), and it is the only place the version is defined. The page shows
+it as "Last updated", and `User.termsVersion` / `User.termsAcceptedAt` record
+which version each user accepted and when. Both columns stay null until the
+user accepts.
+
+**The flow:**
+
+1. The client reads `terms` on `GET /api/auth/me`:
+   `{ currentVersion, acceptedVersion, acceptedAt, accepted }`.
+2. If `accepted` is false, it shows the terms and calls
+   `POST /api/terms/accept` with `{ version: currentVersion }`. Sending a
+   version that is no longer current returns `409 terms_version_outdated`.
+3. **The app is the gate today.** The iOS app doesn't let a user post, add a
+   photo or set a bio until `terms.accepted` is true.
+4. **The server can enforce it too, but doesn't yet.** With
+   `NUXT_TERMS_ENFORCED=true`, these routes return `403` with
+   `data: { code: 'terms_not_accepted', currentVersion }` until the user
+   accepts:
+   - `POST /api/posts`
+   - `POST /api/post-photos`
+   - `PATCH /api/auth/me` when it sets a non-empty `bio`
+
+   It's off because released builds without the acceptance screen would lose
+   posting outright, and every refused attempt would reach Sentry (403s are
+   not filtered). Turn it on once those builds are no longer in use:
+   - set `NUXT_TERMS_ENFORCED=true` on Vercel and redeploy;
+   - check the 403 rate in Sentry for `terms_not_accepted` afterwards.
+
+   Until then, a user on an old build, or a client that skips the screen, can
+   post without accepting.
+5. Reading the feed, posts and profiles stays open. So do reacting, following,
+   **reporting and blocking**, and clearing a bio. A user who hasn't accepted
+   the terms can still protect themselves and remove their own content.
+
+Existing users have no acceptance recorded, so they are asked on their next
+post. The guard is `assertTermsAccepted` (`server/utils/terms.ts`), which does
+nothing, not even a database read, while enforcement is off.
+
+**Changing the terms.** Edit `app/pages/terms.vue` and, if the change affects
+what users agree to, bump `TERMS_VERSION` to the date in the same PR. Every
+user is then asked to accept again before their next post (by the app, and by
+the server once it enforces). Don't bump it for a
+typo fix.
+
+**Who has accepted:**
+
+```sql
+select "termsVersion", count(*) from "User" group by 1 order by 1 nulls first;
+```
+
 ## 1. Get alerted (one-time setup)
 
 Each new report sends a Sentry message, `social.report`, at level `warning`.

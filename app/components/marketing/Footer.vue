@@ -5,7 +5,7 @@
  * and closing CTA use, so the listing URL lives in one place.
  *
  * Section anchors are root-anchored (`/#features`) because this footer also
- * renders on /privacy, where a bare fragment would scroll nowhere.
+ * renders on /privacy and /terms, where a bare fragment would scroll nowhere.
  */
 <script setup lang="ts">
 const config = useRuntimeConfig()
@@ -23,6 +23,7 @@ const account = [
 
 const legal = [
   { label: 'Privacy Policy', to: '/privacy' },
+  { label: 'Terms of Use', to: '/terms' },
 ]
 </script>
 

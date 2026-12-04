@@ -8,10 +8,11 @@ defineRouteMeta({
       'Uploads one photo (multipart field `photo`, at most 4 MB — downscale on the client first). The server decodes it, '
       + 'bakes in the orientation, strips ALL metadata (EXIF, including GPS), resizes to at most 2048px and stores a '
       + 'JPEG. Returns an id to pass in `photoIds` to POST /api/posts. Unattached uploads older than 24 hours are '
-      + 'removed. Rate-limited to 60 per hour per user.',
+      + 'removed. Rate-limited to 60 per hour per user. Requires the current Terms of Use to be accepted once the server enforces it (NUXT_TERMS_ENFORCED=true; off today, when clients gate in-app on `terms.accepted` from GET /api/auth/me).',
     responses: {
       201: { description: 'Photo stored — `{ id, width, height }`' },
       400: { description: 'Missing photo' },
+      403: { description: 'Only while NUXT_TERMS_ENFORCED=true (off today): the caller has not accepted the current Terms of Use: `data: { code: "terms_not_accepted", currentVersion }`. Show the terms, call POST /api/terms/accept, then retry.' },
       413: { description: 'Over 4 MB, or too many pixels' },
       415: { description: 'Not a JPEG, PNG or WebP image (HEIC is not accepted)' },
       429: { description: 'Too many uploads' },
@@ -36,6 +37,7 @@ export default defineEventHandler(async (event): Promise<{ id: string; width: nu
 
   let uploadedPath: string | null = null
   try {
+    await assertTermsAccepted(userId)
     await rateLimitByKey(`post-photo:${userId}`, 60, '1 h')
 
     const processed = await processPostPhoto(file.data)
