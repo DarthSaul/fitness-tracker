@@ -213,6 +213,41 @@ describe('useSetEditing', () => {
     expect(workout.addExtraSet).toHaveBeenCalledTimes(2)
   })
 
+  describe('isBodyweight', () => {
+    function bodyweightWorkout() {
+      const workout = makeWorkout()
+      const ex = workout.day.value.exerciseGroups[0]!.exercises[0]! as Record<string, unknown>
+      ex.exercise = { id: 'e1', name: 'Pushups', loadType: 'BODYWEIGHT' }
+      return workout
+    }
+
+    test('is true for a template set of a bodyweight exercise', () => {
+      const editing = setup(bodyweightWorkout())
+      editing.handleEdit({ type: 'template', exerciseSetId: 's1' })
+      expect(editing.isBodyweight.value).toBe(true)
+    })
+
+    test('is true for an extra set of a bodyweight exercise', () => {
+      const workout = bodyweightWorkout()
+      workout.extraCompletedSets.value.set('x1', record('x1', { programExerciseId: 'pe1' }))
+      const editing = setup(workout)
+      editing.handleEdit({ type: 'extra', completedSetId: 'x1', programExerciseId: 'pe1' })
+      expect(editing.isBodyweight.value).toBe(true)
+    })
+
+    test('is false for a loaded exercise, and for an ad-hoc set, which has no catalog exercise', () => {
+      const workout = makeWorkout()
+      workout.extraCompletedSets.value.set('a1', record('a1', { adhocExerciseName: 'Sled push' }))
+      const editing = setup(workout)
+
+      editing.handleEdit({ type: 'template', exerciseSetId: 's1' })
+      expect(editing.isBodyweight.value).toBe(false)
+
+      editing.handleEdit({ type: 'adhoc', completedSetId: 'a1' })
+      expect(editing.isBodyweight.value).toBe(false)
+    })
+  })
+
   test('flags a template set whose exercise was swapped', () => {
     const workout = makeWorkout()
     workout.exerciseSwaps.value = [{ programExerciseId: 'pe1' }]

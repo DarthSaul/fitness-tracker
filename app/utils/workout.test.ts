@@ -1,5 +1,22 @@
 import { describe, test, expect } from 'vitest'
-import { findNextActiveExercise } from './workout'
+import { findNextActiveExercise, initialLogWeight } from './workout'
+
+describe('initialLogWeight', () => {
+  test('a logged weight wins for either load type', () => {
+    expect(initialLogWeight(20, 135, 'EXTERNAL')).toBe(20)
+    expect(initialLogWeight(20, 135, 'BODYWEIGHT')).toBe(20)
+  })
+
+  test('an unlogged EXTERNAL set starts from the prescribed weight', () => {
+    expect(initialLogWeight(null, 135, 'EXTERNAL')).toBe(135)
+  })
+
+  // The weight field is hidden for bodyweight, so a prescribed weight would be
+  // submitted without the user ever seeing it.
+  test('an unlogged BODYWEIGHT set ignores a prescribed weight', () => {
+    expect(initialLogWeight(null, 135, 'BODYWEIGHT')).toBeNull()
+  })
+})
 
 describe('findNextActiveExercise', () => {
   test('returns name of first exercise that has at least one incomplete set', () => {

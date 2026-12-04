@@ -7,6 +7,9 @@ import {
   formatVolume,
   formatE1rm,
   formatSessionDate,
+  formatTrendValue,
+  trendMetricFor,
+  trendValue,
 } from './analytics'
 
 function session(bestE1rm: number | null, id = 's1'): AnalyticsSessionEntry {
@@ -89,6 +92,39 @@ describe('buildSparkline', () => {
     const points = buildSparkline([session(100)], { padX: 0, padY: 0, width: 100, height: 50 })
 
     expect(points[0]!.x).toBe(50)
+  })
+})
+
+describe('bodyweight trend (most reps in a set)', () => {
+  function repsSession(bestReps: number | null, id: string): AnalyticsSessionEntry {
+    return { ...session(null, id), bestReps } as AnalyticsSessionEntry
+  }
+
+  test('trendMetricFor charts reps for bodyweight and e1RM otherwise', () => {
+    expect(trendMetricFor('BODYWEIGHT')).toBe('reps')
+    expect(trendMetricFor('EXTERNAL')).toBe('e1rm')
+    expect(trendMetricFor(undefined)).toBe('e1rm')
+  })
+
+  test('trendValue reads the metric off a session', () => {
+    const s = { ...session(180, 'a'), bestReps: 12 } as AnalyticsSessionEntry
+    expect(trendValue(s, 'e1rm')).toBe(180)
+    expect(trendValue(s, 'reps')).toBe(12)
+  })
+
+  // The bug: a bodyweight exercise has no e1RM, so its trend sat empty or at zero.
+  test('plots bestReps when the metric is reps, though every e1RM is null', () => {
+    const points = buildSparkline([repsSession(10, 'a'), repsSession(null, 'b'), repsSession(15, 'c')], SPARKLINE_GEOMETRY, 'reps')
+
+    expect(points.map(p => p.session.sessionId)).toEqual(['a', 'c'])
+    expect(points[0]!.y).toBe(padY + height)
+    expect(points[1]!.y).toBe(padY)
+  })
+
+  test('formatTrendValue labels each metric in its own unit', () => {
+    expect(formatTrendValue(185.4, 'e1rm')).toBe('185 lbs')
+    expect(formatTrendValue(15, 'reps')).toBe('15 reps')
+    expect(formatTrendValue(1, 'reps')).toBe('1 rep')
   })
 })
 

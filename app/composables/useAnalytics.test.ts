@@ -4,7 +4,7 @@ import { useAnalytics, type AnalyticsExerciseHistory } from './useAnalytics'
 const mockFetch = $fetch as unknown as ReturnType<typeof vi.fn>
 
 function makeHistory(exerciseId: string, name: string): AnalyticsExerciseHistory {
-  return { exercise: { id: exerciseId, name }, history: [] }
+  return { exercise: { id: exerciseId, name, loadType: 'EXTERNAL' }, history: [] }
 }
 
 describe('useAnalytics — selectExercise', () => {

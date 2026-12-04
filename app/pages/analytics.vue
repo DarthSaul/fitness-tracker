@@ -24,7 +24,11 @@ const e1rmInfoOpen = ref(false)
 
 const selectedPoint = ref<number | null>(null)
 
-const sparklinePoints = computed(() => buildSparkline(exerciseHistory.value?.history ?? []))
+// A bodyweight exercise has no weight to estimate a 1RM from: chart the most
+// reps in a single set instead.
+const metric = computed(() => trendMetricFor(exerciseHistory.value?.exercise.loadType))
+
+const sparklinePoints = computed(() => buildSparkline(exerciseHistory.value?.history ?? [], undefined, metric.value))
 
 const polylinePointsStr = computed(() => toPolylinePoints(sparklinePoints.value))
 
@@ -240,13 +244,13 @@ function handleExerciseClear() {
           </div>
 
           <template v-else>
-            <!-- e1RM sparkline chart -->
+            <!-- Trend sparkline: e1RM, or most reps in a set for bodyweight -->
             <div
               v-if="sparklinePoints.length > 0"
               class="rounded-tile bg-surface px-4 py-3"
             >
               <p class="text-xs text-label-secondary mb-2">
-                e1RM Trend
+                {{ metric === 'reps' ? 'Most Reps in a Set' : 'e1RM Trend' }}
               </p>
               <div class="relative">
                 <svg
@@ -300,7 +304,7 @@ function handleExerciseClear() {
                       font-size="9"
                       font-weight="600"
                     >
-                      {{ formatE1rm(sparklinePoints[selectedPoint]!.session.bestE1rm as number) }}
+                      {{ formatTrendValue(trendValue(sparklinePoints[selectedPoint]!.session, metric) as number, metric) }}
                     </text>
                     <text
                       :x="sparklinePoints[selectedPoint]!.x"
@@ -338,10 +342,13 @@ function handleExerciseClear() {
                   </span>
                 </div>
                 <div class="mt-1 flex items-center gap-3">
-                  <span class="text-xs text-tint">
+                  <span v-if="metric === 'reps'" class="text-xs text-tint">
+                    Best: {{ session.bestReps !== null ? formatTrendValue(session.bestReps, 'reps') : '—' }}
+                  </span>
+                  <span v-else class="text-xs text-tint">
                     e1RM: {{ session.bestE1rm !== null ? formatE1rm(session.bestE1rm) : '—' }}
                   </span>
-                  <span class="text-xs text-label-secondary">
+                  <span v-if="metric === 'e1rm'" class="text-xs text-label-secondary">
                     Vol: {{ session.totalVolume !== null ? `${formatVolume(session.totalVolume)} lbs` : '—' }}
                   </span>
                 </div>

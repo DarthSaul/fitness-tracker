@@ -56,7 +56,7 @@ export default defineEventHandler(async (event) => {
               include: {
                 // Explicit select keeps demonstration media (videoUrl and the storage keys)
                 // out of this payload — media is served by GET /api/exercises/:id/info.
-                exercise: { select: { id: true, name: true, description: true } },
+                exercise: { select: { id: true, name: true, description: true, loadType: true } },
                 sets: { orderBy: { setNumber: 'asc' } },
               },
             },

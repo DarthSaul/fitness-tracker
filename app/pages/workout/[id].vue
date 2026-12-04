@@ -24,6 +24,7 @@ const {
   editingSet,
   completedSet: editingCompletedSet,
   isSwapped: editingIsSwapped,
+  isBodyweight: editingIsBodyweight,
   canDelete: editingCanDelete,
   handleEdit,
   cancelEdit,
@@ -470,6 +471,7 @@ async function handleDiscard(): Promise<void> {
       :loading="recordingSetId !== null"
       :can-delete="editingCanDelete"
       :is-swapped="editingIsSwapped"
+      :bodyweight="editingIsBodyweight"
       @log="(reps, weight) => handleLog(reps, weight)"
       @close="cancelEdit"
       @delete="handleDelete"

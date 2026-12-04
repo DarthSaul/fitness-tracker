@@ -1,10 +1,11 @@
 /**
  * Write the catalog details (`description`, `muscleFocus`, `equipment`,
- * `movementPattern`, `measuredBy`) from `prisma/exercise-catalog.ts` onto the
- * existing `Exercise` rows, matched by name.
+ * `movementPattern`, `measuredBy`, and `loadType` derived from equipment)
+ * from `prisma/exercise-catalog.ts` onto the existing `Exercise` rows,
+ * matched by name.
  *
  * The seed does the same on every run, but the seed also creates programs and
- * standalone workouts. This script touches only those five columns on rows
+ * standalone workouts. This script touches only those six columns on rows
  * that already exist: it never creates, deletes or renames an exercise, and
  * never touches `slug` or media.
  *
@@ -17,7 +18,7 @@
  *   pnpm db:local:catalog:details -- --apply
  */
 import { PrismaClient } from '@prisma/client'
-import { EXERCISE_DETAILS, type ExerciseDetails } from '../../prisma/exercise-catalog'
+import { EXERCISE_DETAILS, exerciseDetails, type CatalogDetails } from '../../prisma/exercise-catalog'
 
 const prisma = new PrismaClient()
 const apply = process.argv.includes('--apply')
@@ -27,33 +28,34 @@ function sameList<T>(a: readonly T[], b: readonly T[]): boolean {
 }
 
 function matches(
-  row: { description: string | null, muscleFocus: string[], equipment: string[], movementPattern: string | null, measuredBy: string },
-  details: ExerciseDetails,
+  row: { description: string | null, muscleFocus: string[], equipment: string[], movementPattern: string | null, measuredBy: string, loadType: string },
+  details: CatalogDetails,
 ): boolean {
   return row.description === details.description
     && sameList(row.muscleFocus, details.muscleFocus)
     && sameList(row.equipment, details.equipment)
     && row.movementPattern === details.movementPattern
     && row.measuredBy === details.measuredBy
+    && row.loadType === details.loadType
 }
 
 async function main(): Promise<void> {
   const rows = await prisma.exercise.findMany({
-    select: { id: true, name: true, description: true, muscleFocus: true, equipment: true, movementPattern: true, measuredBy: true },
+    select: { id: true, name: true, description: true, muscleFocus: true, equipment: true, movementPattern: true, measuredBy: true, loadType: true },
     orderBy: { name: 'asc' },
   })
   const inDb = new Set(rows.map(r => r.name))
 
-  const toUpdate: Array<{ id: string, name: string, details: ExerciseDetails, previous: string | null }> = []
+  const toUpdate: Array<{ id: string, name: string, details: CatalogDetails, previous: string | null }> = []
   let unchanged = 0
   const uncatalogued: string[] = []
 
   for (const row of rows) {
-    const details = EXERCISE_DETAILS[row.name]
-    if (!details) {
+    if (!EXERCISE_DETAILS[row.name]) {
       uncatalogued.push(row.name)
       continue
     }
+    const details = exerciseDetails(row.name) as CatalogDetails
     if (matches(row, details)) unchanged++
     else toUpdate.push({ id: row.id, name: row.name, details, previous: row.description })
   }
@@ -63,7 +65,7 @@ async function main(): Promise<void> {
   console.log(`  ${toUpdate.length} to update, ${unchanged} already up to date`)
   for (const u of toUpdate) {
     const overwrite = u.previous && u.previous !== u.details.description ? ' (replaces an existing description)' : ''
-    console.log(`  ~ ${u.name}: [${u.details.muscleFocus.join(', ')}] / [${u.details.equipment.join(', ')}] / ${u.details.movementPattern} / ${u.details.measuredBy}${overwrite}`)
+    console.log(`  ~ ${u.name}: [${u.details.muscleFocus.join(', ')}] / [${u.details.equipment.join(', ')}] / ${u.details.movementPattern} / ${u.details.measuredBy} / ${u.details.loadType}${overwrite}`)
   }
   if (uncatalogued.length) {
     console.log(`\n${uncatalogued.length} in the database with no catalog entry (left alone):`)
@@ -88,6 +90,7 @@ async function main(): Promise<void> {
         equipment: u.details.equipment,
         movementPattern: u.details.movementPattern,
         measuredBy: u.details.measuredBy,
+        loadType: u.details.loadType,
       },
     })),
   )

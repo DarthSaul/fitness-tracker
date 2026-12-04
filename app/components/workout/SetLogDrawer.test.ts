@@ -158,4 +158,46 @@ describe('SetLogDrawer', () => {
     })
     expect(wrapper.text()).not.toContain('Target:')
   })
+
+  describe('bodyweight exercise', () => {
+    const bodyweightSet = { ...mockSet, reps: 12, weight: null }
+
+    function logButton(wrapper: ReturnType<typeof mount>) {
+      return wrapper.findAll('button').find(b => b.text() === 'Log Set')!
+    }
+
+    test('asks for reps only', () => {
+      const wrapper = mount(SetLogDrawer, {
+        props: { set: bodyweightSet, completedSet: null, open: true, loading: false, bodyweight: true },
+        global: { stubs },
+      })
+      expect(wrapper.find('#drawer-weight').exists()).toBe(false)
+      expect(wrapper.find('#drawer-reps').exists()).toBe(true)
+      expect(wrapper.find('[data-description]').attributes('data-description')).toBe('Enter reps for set 3')
+      expect(wrapper.text()).toContain('Target: 12 reps')
+    })
+
+    test('logs reps with no weight', async () => {
+      const wrapper = mount(SetLogDrawer, {
+        props: { set: bodyweightSet, completedSet: null, open: true, loading: false, bodyweight: true },
+        global: { stubs },
+      })
+      await wrapper.find('#drawer-reps').setValue('15')
+      await logButton(wrapper).trigger('click')
+      expect(wrapper.emitted('log')!.at(-1)).toEqual([15, null])
+    })
+
+    // A weight logged before the exercise became bodyweight isn't wiped by a
+    // reps-only edit the user can't see it in.
+    test('keeps a weight already logged on the set', async () => {
+      const completedSet = { id: 'cs1', reps: 10, weight: 25 } as never
+      const wrapper = mount(SetLogDrawer, {
+        props: { set: bodyweightSet, completedSet, open: true, loading: false, bodyweight: true },
+        global: { stubs },
+      })
+      await wrapper.find('#drawer-reps').setValue('11')
+      await logButton(wrapper).trigger('click')
+      expect(wrapper.emitted('log')!.at(-1)).toEqual([11, 25])
+    })
+  })
 })

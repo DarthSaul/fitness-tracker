@@ -2,9 +2,9 @@ import { describe, test, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve, dirname } from 'node:path'
-import { Equipment, MeasuredBy, MovementPattern, MuscleGroup } from '@prisma/client'
+import { Equipment, LoadType, MeasuredBy, MovementPattern, MuscleGroup } from '@prisma/client'
 import { slugify } from '../shared/utils/slug'
-import { CATALOG_ONLY_EXERCISES, CORE_EXERCISES, EXERCISE_DETAILS, catalogRowData } from './exercise-catalog'
+import { CATALOG_ONLY_EXERCISES, CORE_EXERCISES, EXERCISE_DETAILS, catalogRowData, exerciseDetails, loadTypeFor } from './exercise-catalog'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const seedSource = readFileSync(resolve(here, 'seed.ts'), 'utf-8')
@@ -116,6 +116,44 @@ describe('catalog-only and core exercises', () => {
       'Bodyweight Reverse Crunch',
       'Bodyweight Sit-Up',
       'Bodyweight V-Up',
+      'Side Plank',
+      'Hollow Body Hold',
+      'Bird Dog',
+      'Flutter Kicks',
+      'Hanging Knee Raise',
+      'Plank Shoulder Taps',
+      'Crunches',
+      'Weighted Crunches',
+      'Weighted Plank',
+      'Lying Leg Raise',
+      'Superman Hold',
+      'Windshield Wipers',
+      'Cable or Band Pallof Press',
+      'Cable or Band Woodchop',
+      'Heel Taps',
+      'Bear Plank Hold',
+    ])
+  })
+
+  test('the catalog-only list is exactly these exercises', () => {
+    expect([...CATALOG_ONLY_EXERCISES]).toEqual([
+      'KB Renegade Rows',
+      'KB Goblet Curls',
+      'Pushups',
+      'Bodyweight Squats',
+      'Incline Pushups',
+      'Decline Pushups',
+      'Pike Pushups',
+      'Jump Squats',
+      'Reverse Lunges',
+      'Lateral Lunges',
+      'Rear Foot Elevated Split Squat',
+      'Step-Ups',
+      'Glute Bridge',
+      'Single Leg Glute Bridge',
+      'Calf Raises',
+      'Hyperextensions',
+      'Burpees',
     ])
   })
 
@@ -127,13 +165,13 @@ describe('catalog-only and core exercises', () => {
 
   test.each(['Bodyweight Reverse Crunch', 'Bodyweight Sit-Up', 'Bodyweight V-Up'])('%s is created as core', (name) => {
     expect(CORE_EXERCISES).toContain(name)
-    expect(catalogRowData(name)).toEqual({ name, slug: slugify(name), isCore: true, ...EXERCISE_DETAILS[name] })
+    expect(catalogRowData(name)).toEqual({ name, slug: slugify(name), isCore: true, ...exerciseDetails(name) })
   })
 
   test.each(['KB Renegade Rows', 'KB Goblet Curls'])('%s is created as a regular exercise', (name) => {
     expect(CATALOG_ONLY_EXERCISES).toContain(name)
     expect(CORE_EXERCISES).not.toContain(name)
-    expect(catalogRowData(name)).toEqual({ name, slug: slugify(name), isCore: false, ...EXERCISE_DETAILS[name] })
+    expect(catalogRowData(name)).toEqual({ name, slug: slugify(name), isCore: false, ...exerciseDetails(name) })
   })
 
   test('catalog:create-missing covers both lists and writes catalogRowData', () => {
@@ -157,5 +195,60 @@ describe('seed.ts writes exercise details', () => {
       expect(updateBranch, `update branch must refresh details:\n${block}`).toMatch(/exerciseDetails\(name\)/)
       expect(createBranch, `create branch must set details:\n${block}`).toMatch(/exerciseDetails\(name\)/)
     }
+  })
+})
+
+describe('load type', () => {
+  // Bodyweight exercises log reps with no weight and trend on reps, not e1RM.
+  // The load type follows from equipment, so it cannot drift from it.
+  test.each([
+    [[Equipment.BODYWEIGHT], LoadType.BODYWEIGHT],
+    [[Equipment.PULL_UP_BAR], LoadType.BODYWEIGHT],
+    [[Equipment.BODYWEIGHT, Equipment.BENCH], LoadType.BODYWEIGHT],
+    [[Equipment.DIP_STATION, Equipment.BENCH], LoadType.BODYWEIGHT],
+    [[Equipment.HYPEREXTENSION_BENCH], LoadType.BODYWEIGHT],
+    [[Equipment.AB_WHEEL], LoadType.BODYWEIGHT],
+    [[Equipment.BODYWEIGHT, Equipment.WEIGHT_PLATE], LoadType.EXTERNAL],
+    [[Equipment.CABLE, Equipment.BAND], LoadType.EXTERNAL],
+    [[Equipment.DUMBBELL, Equipment.BENCH], LoadType.EXTERNAL],
+    [[Equipment.BARBELL], LoadType.EXTERNAL],
+    [[Equipment.EZ_BAR], LoadType.EXTERNAL],
+    [[Equipment.KETTLEBELL], LoadType.EXTERNAL],
+  ])('%j is %s', (equipment, expected) => {
+    expect(loadTypeFor(equipment)).toBe(expected)
+  })
+
+  test.each([
+    ['Pull Up', LoadType.BODYWEIGHT],
+    ['Chin Up', LoadType.BODYWEIGHT],
+    ['Close Grip Pushups', LoadType.BODYWEIGHT],
+    ['Dips or Bench Dips', LoadType.BODYWEIGHT],
+    ['Bodyweight Inverted Rows', LoadType.BODYWEIGHT],
+    ['Bodyweight Walking Lunges', LoadType.BODYWEIGHT],
+    ['Pushups', LoadType.BODYWEIGHT],
+    ['Bodyweight Squats', LoadType.BODYWEIGHT],
+    ['Hyperextensions', LoadType.BODYWEIGHT],
+    ['Crunches', LoadType.BODYWEIGHT],
+    ['Weighted Pushups', LoadType.EXTERNAL],
+    ['Close Grip Weighted Pushups', LoadType.EXTERNAL],
+    ['Weighted Hyperextensions', LoadType.EXTERNAL],
+    ['Weighted Crunches', LoadType.EXTERNAL],
+    ['Weighted Plank', LoadType.EXTERNAL],
+    ['Bench Press', LoadType.EXTERNAL],
+    ['Cable or Band Pallof Press', LoadType.EXTERNAL],
+  ])('%s is %s', (name, expected) => {
+    expect(exerciseDetails(name).loadType).toBe(expected)
+  })
+
+  // A name says which it is: "Weighted …" carries a load, "Bodyweight …" does not.
+  test.each(Object.keys(EXERCISE_DETAILS))('%s: its name agrees with its load type', (name) => {
+    const { loadType } = exerciseDetails(name)
+    if (/\bWeighted\b/.test(name)) expect(loadType).toBe(LoadType.EXTERNAL)
+    if (name.startsWith('Bodyweight ')) expect(loadType).toBe(LoadType.BODYWEIGHT)
+  })
+
+  test('exerciseDetails carries the derived load type alongside the entry', () => {
+    expect(exerciseDetails('Pushups')).toEqual({ ...EXERCISE_DETAILS['Pushups'], loadType: LoadType.BODYWEIGHT })
+    expect(exerciseDetails('Not An Exercise')).toEqual({})
   })
 })

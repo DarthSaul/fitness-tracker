@@ -1,3 +1,5 @@
+import type { LoadType } from '~/types/program'
+
 export interface AnalyticsDashboard {
   totalSessions: number
   totalVolumeLbs: number
@@ -32,11 +34,13 @@ export interface AnalyticsSessionEntry {
   workoutLabel: string | null // standalone workout name/category; null for PROGRAM
   sets: AnalyticsSessionSet[]
   bestE1rm: number | null
+  /** Most reps in a single set: the trend for a bodyweight exercise. */
+  bestReps: number | null
   totalVolume: number | null
 }
 
 export interface AnalyticsExerciseHistory {
-  exercise: { id: string; name: string }
+  exercise: { id: string; name: string; loadType: LoadType }
   history: AnalyticsSessionEntry[]
 }
 

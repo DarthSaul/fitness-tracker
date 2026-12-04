@@ -1,3 +1,5 @@
+import type { LoadType } from '@prisma/client'
+
 /** Shape returned by GET /api/programs for each program in the library. */
 export interface ProgramSummary {
   id: string
@@ -23,6 +25,12 @@ export interface ProgramDetail {
   weeks: ProgramWeekSummary[]
 }
 
+/**
+ * Prisma `LoadType`. BODYWEIGHT exercises log reps with no weight and trend
+ * on the most reps in a set; EXTERNAL ones log weight and trend on e1RM.
+ */
+export type { LoadType }
+
 /** Set detail nested inside ProgramExerciseDetail. */
 export interface ExerciseSetDetail {
   id: string
@@ -38,7 +46,7 @@ export interface ExerciseSetDetail {
 export interface ProgramExerciseDetail {
   id: string
   order: number
-  exercise: { id: string; name: string; description: string | null }
+  exercise: { id: string; name: string; description: string | null; loadType: LoadType }
   sets: ExerciseSetDetail[]
 }
 
@@ -72,6 +80,7 @@ export interface ExerciseSummary {
   /** Prisma `MovementPattern`; null only for a row the catalog hasn't reached. */
   movementPattern: string | null
   measuredBy: 'REPS' | 'TIME' | 'DISTANCE'
+  loadType: LoadType
 }
 
 /**

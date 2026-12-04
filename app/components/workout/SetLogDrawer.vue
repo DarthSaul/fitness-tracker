@@ -14,6 +14,8 @@ const props = defineProps<{
   loading: boolean
   canDelete?: boolean
   isSwapped?: boolean
+  /** A bodyweight exercise: ask for reps only. */
+  bodyweight?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -25,6 +27,13 @@ const emit = defineEmits<{
 const editWeight = ref<number | null>(null)
 const editReps = ref<number | null>(null)
 const weightInputRef = ref<HTMLInputElement | null>(null)
+const repsInputRef = ref<HTMLInputElement | null>(null)
+
+const drawerTitle = computed(() => (props.set.setNumber != null ? `Set ${props.set.setNumber}` : 'Extra Set'))
+const drawerDescription = computed(() => {
+  const what = props.bodyweight ? 'reps' : 'weight and reps'
+  return props.set.setNumber != null ? `Enter ${what} for set ${props.set.setNumber}` : `Enter ${what} for extra set`
+})
 
 // Sync drawer open state with prop, emit close when dismissed
 const isOpen = computed({
@@ -47,12 +56,16 @@ watch(() => props.open, async (opened) => {
       editReps.value = props.completedSet?.reps ?? null
     }
     await nextTick()
-    weightInputRef.value?.focus()
+    ;(props.bodyweight ? repsInputRef : weightInputRef).value?.focus()
   }
 }, { immediate: true })
 
 function handleLog(): void {
-  const weight = Number.isFinite(editWeight.value) ? editWeight.value : null
+  // Bodyweight hides the field; pass back any weight logged before, rather
+  // than wiping a value the user can't see.
+  const weight = props.bodyweight
+    ? (props.completedSet?.weight ?? null)
+    : (Number.isFinite(editWeight.value) ? editWeight.value : null)
   const reps = Number.isFinite(editReps.value) ? editReps.value : null
   emit('log', reps, weight)
 }
@@ -70,12 +83,12 @@ function formatTarget(): string {
 </script>
 
 <template>
-  <UDrawer v-model:open="isOpen" direction="bottom" :title="set.setNumber != null ? `Set ${set.setNumber}` : 'Extra Set'" :description="set.setNumber != null ? `Enter weight and reps for set ${set.setNumber}` : 'Enter weight and reps for extra set'">
+  <UDrawer v-model:open="isOpen" direction="bottom" :title="drawerTitle" :description="drawerDescription">
     <template #content>
       <div class="mx-auto w-full max-w-lg px-5 pb-8 pt-4">
         <!-- Header -->
         <div class="mb-4 flex items-center justify-between">
-          <h3 class="text-lg font-semibold text-label">{{ set.setNumber != null ? `Set ${set.setNumber}` : 'Extra Set' }}</h3>
+          <h3 class="text-lg font-semibold text-label">{{ drawerTitle }}</h3>
           <button
             class="rounded-full p-1.5 text-label-secondary transition-colors hover:bg-label-secondary/10 hover:text-label"
             aria-label="Close"
@@ -92,7 +105,7 @@ function formatTarget(): string {
 
         <!-- Inputs -->
         <div class="mb-5 flex gap-4">
-          <div class="flex-1">
+          <div v-if="!bodyweight" class="flex-1">
             <label for="drawer-weight" class="mb-1.5 block text-sm font-medium text-label">
               Weight (lbs)
             </label>
@@ -113,6 +126,7 @@ function formatTarget(): string {
             </label>
             <input
               id="drawer-reps"
+              ref="repsInputRef"
               v-model.number="editReps"
               type="number"
               inputmode="numeric"
