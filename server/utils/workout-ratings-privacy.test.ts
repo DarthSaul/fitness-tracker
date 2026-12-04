@@ -16,8 +16,32 @@ import { notificationSelect } from './notifications'
 import { publicUserSelect } from './public-user'
 import { profileStats } from './profile-stats'
 
-/** Keys that would reach a rating: the relation itself, or a session relation. */
-const FORBIDDEN = /"(rating|workoutRatings|workoutSession|standaloneSession|workoutSessions|standaloneWorkoutSessions)":\{/
+/**
+ * Keys that would reach a rating: the relation itself, or a session relation,
+ * selected either as `true` or as a nested `{ select | include }`. The quotes
+ * anchor the exact key, so scalar ids such as `workoutSessionId` stay allowed.
+ */
+const FORBIDDEN = /"(rating|workoutRatings|workoutSession|standaloneSession|workoutSessions|standaloneWorkoutSessions)":(true|\{)/
+
+describe('the FORBIDDEN matcher', () => {
+  it.each([
+    ['a Boolean relation', { rating: true }],
+    ['an object relation', { rating: { select: { value: true } } }],
+    ['a Boolean session relation', { workoutSession: true }],
+    ['a session relation nested under another relation', { post: { select: { standaloneSession: { select: { id: true } } } } }],
+    ['a rating nested under a session', { author: { include: { workoutSessions: { include: { rating: true } } } } }],
+  ])('rejects %s', (_label, select) => {
+    expect(JSON.stringify(select)).toMatch(FORBIDDEN)
+  })
+
+  it.each([
+    ['scalar session ids', { workoutSessionId: true, standaloneSessionId: true }],
+    ['a relation left out', { rating: false }],
+    ['keys that only contain a forbidden word', { ratingCount: true, sharedWorkoutKind: true }],
+  ])('accepts %s', (_label, select) => {
+    expect(JSON.stringify(select)).not.toMatch(FORBIDDEN)
+  })
+})
 
 describe('no social payload can carry a workout rating', () => {
   it.each([
