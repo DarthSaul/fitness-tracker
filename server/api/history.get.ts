@@ -10,7 +10,7 @@ defineRouteMeta({
       { name: 'beforeId', in: 'query', required: false, schema: { type: 'string' }, description: 'Cursor tiebreaker — id of the last row from the previous page. Must be paired with `before`.' },
     ],
     responses: {
-      200: { description: 'List of completed sessions across both kinds, newest first. STANDALONE rows carry standaloneWorkout { id, category, order, name, origin, collection { slug, name } }; category, order and collection are null for a custom workout (origin USER)' },
+      200: { description: 'List of completed sessions across both kinds, newest first. STANDALONE rows carry standaloneWorkout { id, category, order, name, origin, collection { slug, name } }; category, order and collection are null for a custom workout (origin USER). Every row has rating: { value, comment, updatedAt } | null' },
       400: { description: 'Invalid type, limit, before, or beforeId parameter' },
       401: { description: 'Unauthorized' },
       500: { description: 'Internal server error' },
@@ -102,6 +102,7 @@ export default defineEventHandler(async (event) => {
             take: limit,
             include: {
               _count: { select: { completedSets: true } },
+              rating: { select: workoutRatingSelect },
               userProgram: {
                 select: {
                   program: { select: { name: true } },
@@ -117,6 +118,7 @@ export default defineEventHandler(async (event) => {
             take: limit,
             include: {
               _count: { select: { completedSets: true } },
+              rating: { select: workoutRatingSelect },
               standaloneWorkout: {
                 select: { id: true, category: true, order: true, name: true, origin: true, collection: { select: { slug: true, name: true } } },
               },
@@ -136,6 +138,7 @@ export default defineEventHandler(async (event) => {
       startedAt: s.startedAt,
       completedAt: s.completedAt,
       notes: s.notes,
+      rating: s.rating,
       _count: s._count,
     }))
 
@@ -149,6 +152,7 @@ export default defineEventHandler(async (event) => {
       startedAt: s.startedAt,
       completedAt: s.completedAt,
       notes: s.notes,
+      rating: s.rating,
       _count: s._count,
     }))
 

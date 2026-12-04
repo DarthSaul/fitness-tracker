@@ -73,6 +73,15 @@ Domain organized around immutable program definitions, mutable user progress, an
 - **User progress (mutable):** `User`, `UserProgram` (saved/active + current position), `WorkoutSession`, `CompletedSet`
 - **A `UserProgram` row is one run, not one program.** A user can hold many rows per program. A run is open until `completedAt` (final day done, or ended early via `PATCH /api/user-programs/:id/complete`) or `archivedAt` (unsaved but kept for its history) is set; both are terminal and the row is never resumed or mutated again. Activating a terminal run resolves to the program's open run, creating a fresh one at week 1 — so `PATCH …/activate` can return a **different id** than it was given. Unsave (`DELETE /api/user-programs/:id`) never destroys completed workouts. "One open run per (user, program)" is a raw partial unique index (see the `schema.prisma` header), which is also what makes a double-save 409. Client contract: `docs/API_CONTRACT_RUNS_AND_EDITING.md`.
 - **Weekly goal and "this week":** `User.weeklyWorkoutGoalEnabled` / `weeklyWorkoutGoal` (1–7, raw CHECK, kept while disabled) / `weekStartDay` (default `SUNDAY`), owner-only on `/api/auth/me`. Every "this week" figure — `GET /api/weekly-goal` and the dashboard's `sessionsThisWeek` — goes through `weekBounds` (`server/utils/week.ts`): local `weekStartDay` 00:00 in an IANA zone, counting `completedAt`. Don't hand-roll week maths. Client contract: `docs/API_CONTRACT_WEEKLY_GOAL.md`.
+- **Workout ratings:** `WorkoutRating` is a private `LIKED`/`DISLIKED` plus an
+  optional comment (≤500, raw CHECK) on one COMPLETED session of either kind:
+  two nullable unique FKs and a raw exactly-one CHECK, like `Post`. It hangs
+  off the session, never the workout id. `PUT|DELETE …/rating` on both
+  session paths, and owner session and history reads embed `rating`. Logic is in
+  `server/utils/workout-ratings.ts`, including `listRatedSessionsForUser` for
+  the future AI generator. Its comments are untrusted prompt input. Never
+  select a rating from a social payload; `workout-ratings-privacy.test.ts`
+  guards this. Client contract: `docs/API_CONTRACT_WORKOUT_RATINGS.md`.
 - **Notifications:** one inbox per user, with an APNs push per item
   (`docs/notifications/SPEC-notifications.md`, operations in
   `OPERATIONS.md`). A `Notification` row is written in the **same
@@ -500,6 +509,9 @@ Listed here because each depends on an API contract in this repo.
       standalone embed.
 - [ ] Bodyweight exercises: hide weight and chart `bestReps` when `loadType`
       is `BODYWEIGHT`.
+- [ ] Workout ratings: like/dislike + comment after completing a session,
+      editable from history (`docs/API_CONTRACT_WORKOUT_RATINGS.md`). Decode
+      `rating` as optional.
 
 ## Subagents
 

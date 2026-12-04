@@ -95,6 +95,7 @@ describe('GET /api/standalone-workout-sessions/:id', () => {
       where: { id: 'sws001' },
       include: {
         completedSets: true,
+        rating: { select: { value: true, comment: true, updatedAt: true } },
         standaloneWorkout: {
           include: {
             collection: { select: { slug: true, name: true } },
@@ -182,5 +183,16 @@ describe('GET /api/standalone-workout-sessions/:id', () => {
     expect(mockCreateError).not.toHaveBeenCalledWith(
       expect.objectContaining({ statusCode: 500 }),
     )
+  })
+
+  test('returns the owner\'s rating as session.rating', async () => {
+    const rating = { value: 'LIKED', comment: 'Great pump', updatedAt: new Date('2026-07-21T13:00:00Z') }
+    mockFindUnique.mockResolvedValueOnce({ ...mockSession, rating })
+
+    const event = makeEvent()
+    const result = await (handler as unknown as (e: typeof event) => Promise<{ session: { rating: unknown }, workout: unknown }>)(event)
+
+    expect(result.session.rating).toEqual(rating)
+    expect(result.workout).not.toHaveProperty('rating')
   })
 })

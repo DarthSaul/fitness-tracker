@@ -74,6 +74,7 @@ describe('GET /api/workouts/:id', () => {
       where: { id: 'ws001' },
       include: {
         completedSets: true,
+        rating: { select: { value: true, comment: true, updatedAt: true } },
         workoutExerciseSwaps: true,
         workoutExerciseSkips: true,
         userProgram: true,
@@ -324,5 +325,20 @@ describe('GET /api/workouts/:id', () => {
     expect(group.type).toBe('SUPERSET')
     expect(group.exercises).toHaveLength(1)
     expect(group.exercises[0]!.id).toBe('pe002')
+  })
+
+  test('returns the owner\'s rating as session.rating, or null', async () => {
+    const rating = { value: 'LIKED', comment: 'Great pump', updatedAt: new Date('2026-07-21T13:00:00Z') }
+    mockFindUniqueSession.mockResolvedValueOnce({ ...mockSession, rating })
+    mockFindFirstDay.mockResolvedValueOnce(mockDay)
+
+    const event = makeEvent()
+    const rated = await (handler as unknown as (e: typeof event) => Promise<{ session: { rating: unknown } }>)(event)
+    expect(rated.session.rating).toEqual(rating)
+
+    mockFindUniqueSession.mockResolvedValueOnce({ ...mockSession, rating: null })
+    mockFindFirstDay.mockResolvedValueOnce(mockDay)
+    const unrated = await (handler as unknown as (e: typeof event) => Promise<{ session: { rating: unknown } }>)(event)
+    expect(unrated.session.rating).toBeNull()
   })
 })
