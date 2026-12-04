@@ -21,6 +21,7 @@ import { weekBounds, parseTimeZoneParam, completedWorkoutsBetween } from './serv
 import { notificationSelect, toNotificationPayload, inboxWhere, notificationKeys } from './server/utils/notifications'
 import { CUSTOM_WORKOUT_LIMITS, usableStandaloneWorkout, standaloneWorkoutDetailInclude, parseCustomWorkoutInput, assertCatalogExercises, assertCatalogExerciseIds, customWorkoutGroupsCreate, localDateUtc, lockOwnedWorkoutForChange, lockUsableStandaloneWorkout, standaloneSessionDetailInclude, loadStandaloneSessionDetail } from './server/utils/standalone-workouts'
 import { FREESTYLE_DEFAULT_SET_COUNT, freestyleDefaultName, parseFreestyleName, lockFreestyleDraft, closeGroupOrderGap, closeSetNumberGap, prescriptionFromLogged } from './server/utils/freestyle-workouts'
+import { WORKOUT_RATING_COMMENT_MAX, workoutRatingSelect, parseWorkoutRatingInput, rateSession, clearSessionRating } from './server/utils/workout-ratings'
 import { NOTIFICATION_TYPES, formatReminderTime, parseReminderTime, isValidTimeZone, loadNotificationPreferences, parseReminderDay, formatReminderDay } from './server/utils/notification-preferences'
 
 // ── Sentry SDK (imported by server/middleware/auth.ts) ───────────────────────
@@ -127,6 +128,7 @@ vi.stubGlobal('prisma', {
   standaloneCompletedSet: { create: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
   ptRoutine: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
   ptRoutineExercise: { createMany: vi.fn(), deleteMany: vi.fn() },
+  workoutRating: { upsert: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn() },
 })
 
 vi.stubGlobal('sendPush', vi.fn())
@@ -349,3 +351,10 @@ vi.stubGlobal('lockFreestyleDraft', lockFreestyleDraft)
 vi.stubGlobal('closeGroupOrderGap', closeGroupOrderGap)
 vi.stubGlobal('closeSetNumberGap', closeSetNumberGap)
 vi.stubGlobal('prescriptionFromLogged', prescriptionFromLogged)
+// Workout ratings: the real parser, select and upsert/clear helpers, run
+// against the prisma mock, so routes are tested against real validation.
+vi.stubGlobal('WORKOUT_RATING_COMMENT_MAX', WORKOUT_RATING_COMMENT_MAX)
+vi.stubGlobal('workoutRatingSelect', workoutRatingSelect)
+vi.stubGlobal('parseWorkoutRatingInput', parseWorkoutRatingInput)
+vi.stubGlobal('rateSession', rateSession)
+vi.stubGlobal('clearSessionRating', clearSessionRating)

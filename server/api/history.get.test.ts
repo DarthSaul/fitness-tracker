@@ -44,6 +44,7 @@ const programRow = {
   startedAt: new Date('2026-07-20T11:00:00Z'),
   completedAt: new Date('2026-07-20T12:00:00Z'),
   notes: null,
+  rating: { value: 'LIKED', comment: 'Great pump', updatedAt: new Date('2026-07-21T13:00:00Z') },
   _count: { completedSets: 12 },
   userProgram: { program: { name: 'Brick House' } },
 }
@@ -60,6 +61,7 @@ const shapedProgramRow = {
   startedAt: programRow.startedAt,
   completedAt: programRow.completedAt,
   notes: null,
+  rating: programRow.rating,
   _count: { completedSets: 12 },
 }
 
@@ -71,6 +73,7 @@ const standaloneRow = {
   startedAt: new Date('2026-07-21T11:00:00Z'),
   completedAt: new Date('2026-07-21T12:00:00Z'),
   notes: null,
+  rating: null,
   _count: { completedSets: 5 },
   standaloneWorkout: { id: 'sw001', category: 'Upper Push', order: 1, name: 'Push Day' },
 }
@@ -85,6 +88,7 @@ const shapedStandaloneRow = {
   startedAt: standaloneRow.startedAt,
   completedAt: standaloneRow.completedAt,
   notes: null,
+  rating: null,
   _count: { completedSets: 5 },
 }
 
@@ -128,6 +132,7 @@ describe('GET /api/history', () => {
       take: 20,
       include: {
         _count: { select: { completedSets: true } },
+        rating: { select: { value: true, comment: true, updatedAt: true } },
         userProgram: {
           select: {
             program: { select: { name: true } },
@@ -141,6 +146,7 @@ describe('GET /api/history', () => {
       take: 20,
       include: {
         _count: { select: { completedSets: true } },
+        rating: { select: { value: true, comment: true, updatedAt: true } },
         standaloneWorkout: {
           select: { id: true, category: true, order: true, name: true, origin: true, collection: { select: { slug: true, name: true } } },
         },

@@ -2,7 +2,7 @@ defineRouteMeta({
   openAPI: {
     tags: ['Workouts'],
     summary: 'Get a workout session by ID',
-    description: 'Returns a specific workout session with completed sets, the core workout (circuit plan) if one was saved, and the full day template. Works for both in-progress and completed sessions.',
+    description: 'Returns a specific workout session with completed sets, its rating (`session.rating`: `{ value, comment, updatedAt }` or null), the core workout (circuit plan) if one was saved, and the full day template. Works for both in-progress and completed sessions.',
     parameters: [
       { name: 'id', in: 'path', required: true, schema: { type: 'string' }, description: 'WorkoutSession CUID' },
     ],
@@ -30,6 +30,8 @@ export default defineEventHandler(async (event) => {
       where: { id },
       include: {
         completedSets: true,
+        // The owner's own rating, `{ value, comment, updatedAt } | null`.
+        rating: { select: workoutRatingSelect },
         workoutExerciseSwaps: true,
         workoutExerciseSkips: true,
         userProgram: true,

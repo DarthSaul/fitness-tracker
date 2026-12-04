@@ -1,4 +1,6 @@
 import type { ExerciseGroupType, Prisma, StandaloneWorkoutOrigin } from '@prisma/client'
+// Explicit (not auto-imported): standaloneSessionDetailInclude reads it at module load.
+import { workoutRatingSelect } from './workout-ratings'
 
 /**
  * Standalone workouts are curated (in a collection, visible to everyone) or
@@ -84,6 +86,8 @@ export const standaloneWorkoutDetailInclude = {
  */
 export const standaloneSessionDetailInclude = {
   completedSets: true,
+  // The owner's own rating, `{ value, comment, updatedAt } | null`.
+  rating: { select: workoutRatingSelect },
   standaloneWorkout: {
     include: {
       collection: { select: { slug: true, name: true } },

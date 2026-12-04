@@ -2,7 +2,7 @@ defineRouteMeta({
   openAPI: {
     tags: ['Standalone Workout Sessions'],
     summary: 'Get a standalone workout session by ID',
-    description: 'Returns a standalone workout session with its completed sets and the full workout template (its collection { slug, name }, then groups → exercises → sets). Works for both in-progress and completed sessions. workout.isDraft is true while a freestyle session\'s workout is being built. The freestyle routes return this same shape.',
+    description: 'Returns a standalone workout session with its completed sets, its rating (`session.rating`: `{ value, comment, updatedAt }` or null) and the full workout template (its collection { slug, name }, then groups → exercises → sets). Works for both in-progress and completed sessions. workout.isDraft is true while a freestyle session\'s workout is being built. The freestyle routes return this same shape.',
     parameters: [
       { name: 'id', in: 'path', required: true, schema: { type: 'string' }, description: 'StandaloneWorkoutSession CUID' },
     ],

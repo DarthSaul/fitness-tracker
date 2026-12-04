@@ -23,6 +23,7 @@ const fakeSession = (id: string, completedAt: Date, programName = 'Strong Start'
   startedAt: completedAt,
   completedAt,
   notes: null,
+  rating: null,
   userProgram: { program: { name: programName } },
   _count: { completedSets: 5 },
 })
@@ -57,6 +58,7 @@ describe('GET /api/workouts/history', () => {
         startedAt: session.startedAt,
         completedAt: session.completedAt,
         notes: null,
+        rating: null,
         _count: { completedSets: 5 },
       },
     ])
@@ -198,5 +200,17 @@ describe('GET /api/workouts/history', () => {
 
     expect(logger.error).toHaveBeenCalledWith({ err: dbError, route: 'GET /api/workouts/history' }, '[GET /api/workouts/history] Failed to fetch history')
     consoleSpy.mockRestore()
+  })
+
+  test('selects and carries each row\'s rating', async () => {
+    const rating = { value: 'LIKED', comment: 'Great pump', updatedAt: new Date('2026-07-21T13:00:00Z') }
+    mockFindManySession.mockResolvedValueOnce([{ ...fakeSession('ws001', new Date('2026-05-08T12:00:00Z')), rating }])
+
+    const result = await (handler as unknown as (e: ReturnType<typeof makeEvent>) => Promise<{ sessions: { rating: unknown }[] }>)(makeEvent())
+
+    expect(result.sessions[0]!.rating).toEqual(rating)
+    expect(mockFindManySession).toHaveBeenCalledWith(expect.objectContaining({
+      include: expect.objectContaining({ rating: { select: { value: true, comment: true, updatedAt: true } } }),
+    }))
   })
 })

@@ -35,6 +35,12 @@
 //   CREATE UNIQUE INDEX "StandaloneWorkout_ownerId_open_draft_key"
 //   ON "StandaloneWorkout" ("ownerId") WHERE "isDraft" AND "archivedAt" IS NULL;
 
+// Note on WorkoutRating (also raw SQL; docs/API_CONTRACT_WORKOUT_RATINGS.md):
+//   ALTER TABLE "WorkoutRating" ADD CONSTRAINT "WorkoutRating_one_session_check"
+//   CHECK (num_nonnulls("workoutSessionId", "standaloneSessionId") = 1);
+//   ALTER TABLE "WorkoutRating" ADD CONSTRAINT "WorkoutRating_comment_length_check"
+//   CHECK ("comment" IS NULL OR (char_length("comment") <= 500 AND btrim("comment") <> ''));
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -179,6 +185,12 @@ enum FollowStatus {
   ACCEPTED
 }
 
+// A user's private verdict on a workout they finished (docs/API_CONTRACT_WORKOUT_RATINGS.md).
+enum WorkoutRatingValue {
+  LIKED
+  DISLIKED
+}
+
 // Which day a scheduled-workout reminder fires on, relative to the workout
 // (docs/notifications/SPEC-notifications.md). The time is workoutReminderMinute.
 enum WorkoutReminderDay {
@@ -256,6 +268,7 @@ model User {
   notificationsReceived     Notification[]             @relation("NotificationsReceived")
   notificationsCaused       Notification[]             @relation("NotificationsCaused")
   notificationPreferences   NotificationPreference[]
+  workoutRatings            WorkoutRating[]
 }
 
 model Identity {
@@ -470,6 +483,7 @@ model WorkoutSession {
   coreWorkout          CoreWorkout?
   sharedInPost         Post?
   notifications        Notification[]
+  rating               WorkoutRating?
 
   // Serves the profile's completed-workout count (docs/social/SPEC-profile-stats.md).
   @@index([userId, status])
@@ -748,6 +762,7 @@ model StandaloneWorkoutSession {
   completedSets     StandaloneCompletedSet[]
   sharedInPost      Post?
   notifications     Notification[]
+  rating            WorkoutRating?
 
   @@index([userId])
   @@index([standaloneWorkoutId])
@@ -1005,4 +1020,33 @@ model NotificationPreference {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, type])
+}
+
+// ---------------------------------------------------------------------------
+// Workout ratings (docs/API_CONTRACT_WORKOUT_RATINGS.md)
+// ---------------------------------------------------------------------------
+
+// A user's private like/dislike, with an optional comment, on one COMPLETED
+// session of either kind. It hangs off the session, never the workout: owned
+// standalone workouts are archived and re-created on edit, and the session
+// already points at the exact template it was logged against. Owner-only like
+// all workout data (ADR 001); no social payload selects it. Raw CHECKs (see
+// the header): exactly one session id, and comment 1–500 characters (blank is
+// stored as NULL). Deleting the user or the session deletes the rating.
+model WorkoutRating {
+  id                  String             @id @default(cuid())
+  userId              String
+  workoutSessionId    String?            @unique
+  standaloneSessionId String?            @unique
+  value               WorkoutRatingValue
+  comment             String?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  user              User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workoutSession    WorkoutSession?           @relation(fields: [workoutSessionId], references: [id], onDelete: Cascade)
+  standaloneSession StandaloneWorkoutSession? @relation(fields: [standaloneSessionId], references: [id], onDelete: Cascade)
+
+  // listRatedSessionsForUser: a user's ratings, newest first.
+  @@index([userId, createdAt(sort: Desc)])
 }

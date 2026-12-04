@@ -34,6 +34,7 @@ const mockSession = {
   startedAt: new Date('2026-05-08T11:00:00Z'),
   completedAt: new Date('2026-05-08T12:00:00Z'),
   _count: { completedSets: 5 },
+  rating: null,
   standaloneWorkout: { id: 'sw001', category: 'Upper Push', order: 1, name: 'Push Day' },
 }
 
@@ -71,6 +72,7 @@ describe('GET /api/standalone-workout-sessions/history', () => {
       take: 20,
       include: {
         _count: { select: { completedSets: true } },
+        rating: { select: { value: true, comment: true, updatedAt: true } },
         standaloneWorkout: {
           select: { id: true, category: true, order: true, name: true, origin: true, collection: { select: { slug: true, name: true } } },
         },
@@ -270,5 +272,15 @@ describe('GET /api/standalone-workout-sessions/history', () => {
     expect(mockCreateError).not.toHaveBeenCalledWith(
       expect.objectContaining({ statusCode: 500 }),
     )
+  })
+
+  test('carries each row\'s rating', async () => {
+    const rating = { value: 'LIKED', comment: 'Great pump', updatedAt: new Date('2026-07-21T13:00:00Z') }
+    mockFindMany.mockResolvedValueOnce([{ ...mockSession, rating }, { ...mockSession, id: 'sws002' }])
+
+    const event = makeEvent()
+    const result = await (handler as unknown as (e: typeof event) => Promise<{ sessions: { rating: unknown }[] }>)(event)
+
+    expect(result.sessions.map(s => s.rating)).toEqual([rating, null])
   })
 })
