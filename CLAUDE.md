@@ -493,7 +493,7 @@ Listed here because each depends on an API contract in this repo.
       `/terms` when `terms.accepted` on `GET /api/auth/me` is false, then
       `POST /api/terms/accept`, and block posting, photo upload and setting
       a bio until then. The app is the gate: the server doesn't enforce it
-      yet (`docs/social/MODERATION.md` § 0).
+      yet. Client contract: `docs/API_CONTRACT_TERMS_OF_USE.md`.
 - [ ] Notifications v1: inbox screen, push permission, device registration,
       deep links from `target`, sending `timezone`. Includes sign-out:
       `SessionManager.signOut()` today calls no API at all, so a tapped Sign Out
