@@ -2,7 +2,7 @@
 
 A mobile-first PWA for tracking structured workout programs, with a desktop layout from `lg` up. Also consumed by a native iOS client. Registration is open — anyone can sign up with Google, Apple, or email.
 
-**Routing:** `/` is the public marketing landing page and `/privacy` is the public privacy policy (the App Store's privacy policy URL) — the only two server-rendered routes, both prerendered; the authenticated dashboard is `/home`. Every other route is client-rendered exactly as before (see `nitro.routeRules` in `nuxt.config.ts`).
+**Routing:** `/` is the public marketing landing page, `/privacy` is the public privacy policy (the App Store's privacy policy URL) and `/terms` is the Terms of Use users accept before posting — the only three server-rendered routes, all prerendered; the authenticated dashboard is `/home`. Every other route is client-rendered exactly as before (see `nitro.routeRules` in `nuxt.config.ts`).
 
 ## Tech Stack
 
@@ -155,6 +155,7 @@ NUXT_APNS_PRIVATE_KEY=       # base64-encoded .p8 file content
 NUXT_PUBLIC_APP_URL=         # Web frontend origin for CORS
 UPSTASH_REDIS_REST_URL=      # Optional — enables rate limiting
 UPSTASH_REDIS_REST_TOKEN=    # Optional — enables rate limiting
+NUXT_TERMS_ENFORCED=         # "true" → 403 terms_not_accepted on posts, photos, bios (off: gated in-app)
 ```
 
 ## Conventions
@@ -454,12 +455,12 @@ contracts under `docs/`.
       Reverse Crunch, Sit-Up, V-Up, KB Renegade Rows, KB Goblet Curls) in
       production with `scripts/media/attach.ts`. Their rows were created on
       2026-12-04 without media.
+- [ ] Turn on server-side terms enforcement (`NUXT_TERMS_ENFORCED=true`) once
+      no supported iOS build lacks the acceptance screen. Until then posting
+      is gated in-app only (`docs/social/MODERATION.md` § 0).
 - [ ] `GET /api/feedback` returns every user's feedback, unpaginated. Restrict
       it to the caller's own unless they're an admin, and add a server-side cap
       plus pagination (flagged by CodeRabbit on PR #93).
-- [ ] **Terms-of-use acceptance** before posting. App Store Guideline 1.2
-      requires it alongside report and block; this is an app and legal
-      change, not API work.
 - [ ] Admin route to remove another user's account. Today a moderator can only
       act in SQL, which skips the Auth and Storage cleanup that
       `DELETE /api/auth/me` does.
@@ -488,6 +489,11 @@ Listed here because each depends on an API contract in this repo.
 - [ ] Account deletion row in Settings (`DELETE /api/auth/me`; App Review
       Guideline 5.1.1(v)).
 - [ ] Social screens, against `docs/API_CONTRACT_SOCIAL.md`.
+- [ ] Terms of Use acceptance screen (v1.2, App Store Guideline 1.2): show
+      `/terms` when `terms.accepted` on `GET /api/auth/me` is false, then
+      `POST /api/terms/accept`, and block posting, photo upload and setting
+      a bio until then. The app is the gate: the server doesn't enforce it
+      yet (`docs/social/MODERATION.md` § 0).
 - [ ] Notifications v1: inbox screen, push permission, device registration,
       deep links from `target`, sending `timezone`. Includes sign-out:
       `SessionManager.signOut()` today calls no API at all, so a tapped Sign Out

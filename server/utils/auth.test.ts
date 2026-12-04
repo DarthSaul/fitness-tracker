@@ -325,6 +325,8 @@ describe('backfillNameFromMetadata', () => {
     weeklyWorkoutGoalEnabled: false,
     weeklyWorkoutGoal: 3,
     weekStartDay: 'SUNDAY' as const,
+    termsVersion: null,
+    termsAcceptedAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   }

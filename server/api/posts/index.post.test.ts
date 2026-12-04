@@ -1,7 +1,8 @@
-import { describe, test, expect, vi, beforeEach } from 'vitest'
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { Prisma } from '@prisma/client'
 
 import handler from './index.post'
+import { TERMS_VERSION } from '../../../shared/utils/terms'
 
 const mockReadBody = readBody as ReturnType<typeof vi.fn>
 const mockCreate = prisma.post.create as ReturnType<typeof vi.fn>
@@ -12,6 +13,8 @@ const mockRateLimitByKey = rateLimitByKey as ReturnType<typeof vi.fn>
 const mockSign = signPostPhotos as ReturnType<typeof vi.fn>
 const mockFindSession = prisma.workoutSession.findUnique as ReturnType<typeof vi.fn>
 const mockFindStandalone = prisma.standaloneWorkoutSession.findUnique as ReturnType<typeof vi.fn>
+// The Terms of Use guard reads the caller's accepted version.
+const mockFindUser = prisma.user.findUnique as ReturnType<typeof vi.fn>
 
 type Event = { path: string; context: { userId: string }; node: { res: { statusCode: number } } }
 
@@ -31,6 +34,7 @@ describe('POST /api/posts', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockRateLimitByKey.mockResolvedValue(undefined)
+    mockFindUser.mockResolvedValue({ termsVersion: TERMS_VERSION })
     mockTransaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma))
     mockCreate.mockResolvedValue({ id: 'p1' })
     mockFindUnique.mockResolvedValue(row())
@@ -292,5 +296,48 @@ describe('POST /api/posts', () => {
 
     await expect(call(makeEvent())).rejects.toMatchObject({ statusCode: 500, statusMessage: 'Failed to create post' })
     expect(logger.error).toHaveBeenCalled()
+  })
+
+  describe('Terms of Use (App Store Guideline 1.2)', () => {
+    beforeEach(() => vi.stubEnv('NUXT_TERMS_ENFORCED', 'true'))
+    afterEach(() => vi.unstubAllEnvs())
+
+    test('enforcement off (the default): posts without reading the terms', async () => {
+      vi.stubEnv('NUXT_TERMS_ENFORCED', '')
+      mockFindUser.mockResolvedValue({ termsVersion: null })
+      mockReadBody.mockResolvedValueOnce({ body: 'Leg day' })
+      const event = makeEvent()
+
+      await call(event)
+
+      expect(mockFindUser).not.toHaveBeenCalled()
+      expect(event.node.res.statusCode).toBe(201)
+    })
+
+    test('a caller who accepted the current version posts', async () => {
+      mockReadBody.mockResolvedValueOnce({ body: 'Leg day' })
+      const event = makeEvent()
+
+      await call(event)
+
+      expect(mockFindUser).toHaveBeenCalledWith({ where: { id: 'ca' }, select: { termsVersion: true } })
+      expect(mockCreate).toHaveBeenCalled()
+      expect(event.node.res.statusCode).toBe(201)
+    })
+
+    test.each([
+      ['never accepted', null],
+      ['accepted an outdated version', '2020-01-01'],
+    ])('403 terms_not_accepted when the caller has %s, before any write or rate-limit hit', async (_label, termsVersion) => {
+      mockFindUser.mockResolvedValueOnce({ termsVersion })
+      mockReadBody.mockResolvedValueOnce({ body: 'Leg day' })
+
+      const thrown = await call(makeEvent()).catch((e: unknown) => e)
+
+      expect(thrown).toMatchObject({ statusCode: 403, data: { code: 'terms_not_accepted', currentVersion: TERMS_VERSION } })
+      expect(mockTransaction).not.toHaveBeenCalled()
+      expect(mockRateLimitByKey).not.toHaveBeenCalled()
+      expect(logger.error).not.toHaveBeenCalled()
+    })
   })
 })

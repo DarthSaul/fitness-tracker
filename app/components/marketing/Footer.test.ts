@@ -45,6 +45,12 @@ describe('MarketingFooter', () => {
     expect(hrefs).toContain('/privacy')
   })
 
+  test('links to the terms of use, next to the privacy policy', () => {
+    const legal = mountFooter().findAll('a').map(a => a.attributes('href'))
+
+    expect(legal.indexOf('/terms')).toBe(legal.indexOf('/privacy') + 1)
+  })
+
   /**
    * The section anchors must be root-anchored: the footer now also renders on
    * /privacy, where a bare `#features` would resolve to /privacy#features and

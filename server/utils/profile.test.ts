@@ -1,6 +1,7 @@
 import { describe, test, expect } from 'vitest'
 
-import { parseBio, meSelect, BIO_MAX, parseWeeklyWorkoutGoal, parseWeekStartDay, WEEKLY_GOAL_MAX } from './profile'
+import { parseBio, meSelect, toMePayload, BIO_MAX, parseWeeklyWorkoutGoal, parseWeekStartDay, WEEKLY_GOAL_MAX } from './profile'
+import { TERMS_VERSION } from '../../shared/utils/terms'
 import { publicUserSelect } from './public-user'
 
 describe('parseBio', () => {
@@ -40,6 +41,15 @@ test('meSelect is the caller\'s own profile, including email, username and bio',
     id: true, email: true, name: true, avatarUrl: true, ptRoutineInWorkout: true, profileVisibility: true, username: true, bio: true,
     showActiveProgram: true, showWorkoutCount: true,
     weeklyWorkoutGoalEnabled: true, weeklyWorkoutGoal: true, weekStartDay: true,
+    termsVersion: true, termsAcceptedAt: true,
+  })
+})
+
+test('toMePayload reshapes the stored terms columns as `terms`, with the current version', () => {
+  const at = new Date('2026-12-03T09:00:00.000Z')
+
+  expect(toMePayload({ id: 'u1', bio: null, termsVersion: TERMS_VERSION, termsAcceptedAt: at })).toEqual({
+    id: 'u1', bio: null, terms: { currentVersion: TERMS_VERSION, acceptedVersion: TERMS_VERSION, acceptedAt: at, accepted: true },
   })
 })
 

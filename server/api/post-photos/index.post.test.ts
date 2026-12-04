@@ -1,6 +1,7 @@
-import { describe, test, expect, vi, beforeEach } from 'vitest'
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 
 import handler from './index.post'
+import { TERMS_VERSION } from '../../../shared/utils/terms'
 
 const mockReadMultipart = readMultipartFormData as ReturnType<typeof vi.fn>
 const mockProcess = processPostPhoto as ReturnType<typeof vi.fn>
@@ -10,6 +11,8 @@ const mockRateLimitByKey = rateLimitByKey as ReturnType<typeof vi.fn>
 // The sweep is one atomic DELETE … RETURNING through $queryRaw.
 const mockSweep = prisma.$queryRaw as ReturnType<typeof vi.fn>
 const mockCreate = prisma.postPhoto.create as ReturnType<typeof vi.fn>
+// The Terms of Use guard reads the caller's accepted version.
+const mockFindUser = prisma.user.findUnique as ReturnType<typeof vi.fn>
 
 type Event = { path: string; context: { userId: string }; node: { res: { statusCode: number } } }
 
@@ -28,6 +31,7 @@ describe('POST /api/post-photos', () => {
     mockReadMultipart.mockResolvedValue([{ name: 'photo', data: raw, type: 'image/jpeg', filename: 'IMG_1.jpg' }])
     mockProcess.mockResolvedValue(processed)
     mockRateLimitByKey.mockResolvedValue(undefined)
+    mockFindUser.mockResolvedValue({ termsVersion: TERMS_VERSION })
     mockSweep.mockResolvedValue([])
     // Returns what the route's `select` asks for: id, width, height.
     mockCreate.mockImplementation(async ({ data }: { data: { width: number; height: number } }) => ({ id: 'ph1', width: data.width, height: data.height }))
@@ -135,5 +139,47 @@ describe('POST /api/post-photos', () => {
     await expect(call(makeEvent())).rejects.toMatchObject({ statusCode: 500, statusMessage: 'Failed to upload photo' })
     expect(mockCreate).not.toHaveBeenCalled()
     expect(logger.error).toHaveBeenCalled()
+  })
+
+  describe('Terms of Use (App Store Guideline 1.2)', () => {
+    beforeEach(() => vi.stubEnv('NUXT_TERMS_ENFORCED', 'true'))
+    afterEach(() => vi.unstubAllEnvs())
+
+    test('enforcement off (the default): uploads without reading the terms', async () => {
+      vi.stubEnv('NUXT_TERMS_ENFORCED', '')
+      mockFindUser.mockResolvedValue({ termsVersion: null })
+      const event = makeEvent()
+
+      await call(event)
+
+      expect(mockFindUser).not.toHaveBeenCalled()
+      expect(event.node.res.statusCode).toBe(201)
+    })
+
+    test('a caller who accepted the current version uploads', async () => {
+      const event = makeEvent()
+
+      await call(event)
+
+      expect(mockFindUser).toHaveBeenCalledWith({ where: { id: 'u1' }, select: { termsVersion: true } })
+      expect(mockUpload).toHaveBeenCalled()
+      expect(event.node.res.statusCode).toBe(201)
+    })
+
+    test.each([
+      ['never accepted', null],
+      ['accepted an outdated version', '2020-01-01'],
+    ])('403 terms_not_accepted when the caller has %s: nothing processed or stored', async (_label, termsVersion) => {
+      mockFindUser.mockResolvedValueOnce({ termsVersion })
+
+      const thrown = await call(makeEvent()).catch((e: unknown) => e)
+
+      expect(thrown).toMatchObject({ statusCode: 403, data: { code: 'terms_not_accepted', currentVersion: TERMS_VERSION } })
+      expect(mockRateLimitByKey).not.toHaveBeenCalled()
+      expect(mockProcess).not.toHaveBeenCalled()
+      expect(mockUpload).not.toHaveBeenCalled()
+      expect(mockCreate).not.toHaveBeenCalled()
+      expect(logger.error).not.toHaveBeenCalled()
+    })
   })
 })

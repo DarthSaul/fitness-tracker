@@ -20,9 +20,15 @@ vi.stubGlobal('useSeoMeta', vi.fn())
 vi.stubGlobal('useHead', vi.fn())
 vi.stubGlobal('useRuntimeConfig', () => ({ public: { appUrl: 'https://app.example' } }))
 
+const NuxtLinkStub = {
+  name: 'NuxtLink',
+  props: { to: { type: String, required: true } },
+  template: '<a :href="to"><slot /></a>',
+}
+
 async function mountPrivacy(): Promise<ReturnType<typeof mount>> {
   const Privacy = (await import('./privacy.vue')).default
-  return mount(Privacy)
+  return mount(Privacy, { global: { stubs: { NuxtLink: NuxtLinkStub } } })
 }
 
 describe('privacy policy page', () => {
@@ -71,5 +77,11 @@ describe('privacy policy page', () => {
 
     expect(text).toContain('graves.saul@gmail.com')
     expect(text).toContain('30 days')
+  })
+
+  test('links to the terms of use', async () => {
+    const hrefs = (await mountPrivacy()).findAll('a').map(a => a.attributes('href'))
+
+    expect(hrefs).toContain('/terms')
   })
 })

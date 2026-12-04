@@ -11,10 +11,11 @@
  *  - Error propagation: throws 500 on unexpected error
  *  - H3 error pass-through: re-throws H3 errors without wrapping as 500
  */
-import { describe, test, expect, vi, beforeEach } from 'vitest'
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { Prisma } from '@prisma/client'
 
 import handler from './me.patch'
+import { TERMS_VERSION } from '../../../shared/utils/terms'
 
 // The current state is read inside the transaction with a row lock (SELECT … FOR UPDATE).
 const mockLockUser = (prisma as typeof prisma).$queryRaw as ReturnType<typeof vi.fn>
@@ -23,8 +24,10 @@ const mockReadBody = readBody as ReturnType<typeof vi.fn>
 const mockCreateError = createError as ReturnType<typeof vi.fn>
 const mockTransaction = (prisma as typeof prisma).$transaction as ReturnType<typeof vi.fn>
 const mockAcceptPending = (prisma as typeof prisma).follow.updateManyAndReturn as ReturnType<typeof vi.fn>
+// The Terms of Use guard (setting a bio) reads the caller's accepted version.
+const mockFindUser = (prisma as typeof prisma).user.findUnique as ReturnType<typeof vi.fn>
 
-const meSelect = { id: true, email: true, name: true, avatarUrl: true, ptRoutineInWorkout: true, profileVisibility: true, username: true, bio: true, showActiveProgram: true, showWorkoutCount: true, weeklyWorkoutGoalEnabled: true, weeklyWorkoutGoal: true, weekStartDay: true }
+const meSelect = { id: true, email: true, name: true, avatarUrl: true, ptRoutineInWorkout: true, profileVisibility: true, username: true, bio: true, showActiveProgram: true, showWorkoutCount: true, weeklyWorkoutGoalEnabled: true, weeklyWorkoutGoal: true, weekStartDay: true, termsVersion: true, termsAcceptedAt: true }
 
 function makeEvent(body: unknown = { ptRoutineInWorkout: true }) {
   mockReadBody.mockResolvedValue(body)
@@ -43,17 +46,27 @@ const mockUpdatedUser = {
   profileVisibility: 'PRIVATE',
   username: 'jane_doe',
   bio: null,
+  termsVersion: TERMS_VERSION as string | null,
+  termsAcceptedAt: new Date('2026-12-03T09:00:00.000Z') as Date | null,
+}
+
+/** A row as the route returns it: the stored terms columns reshaped as `terms`. */
+function asReturned(row: Record<string, unknown>) {
+  const { termsVersion, termsAcceptedAt, ...rest } = row
+  return { ...rest, terms: { currentVersion: TERMS_VERSION, acceptedVersion: termsVersion, acceptedAt: termsAcceptedAt, accepted: termsVersion === TERMS_VERSION } }
 }
 
 describe('PATCH /api/auth/me', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockCreateError.mockImplementation((opts: { statusCode: number; statusMessage: string }) => {
-      const err = new Error(opts.statusMessage) as Error & { statusCode: number; statusMessage: string }
+    mockCreateError.mockImplementation((opts: { statusCode: number; statusMessage: string; data?: unknown }) => {
+      const err = new Error(opts.statusMessage) as Error & { statusCode: number; statusMessage: string; data?: unknown }
       err.statusCode = opts.statusCode
       err.statusMessage = opts.statusMessage
+      err.data = opts.data
       return err
     })
+    mockFindUser.mockResolvedValue({ termsVersion: TERMS_VERSION })
     mockLockUser.mockResolvedValue([{ profileVisibility: 'PRIVATE' }])
     mockTransaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma))
     mockAcceptPending.mockResolvedValue([])
@@ -65,7 +78,7 @@ describe('PATCH /api/auth/me', () => {
     const event = makeEvent({ ptRoutineInWorkout: true })
     const result = await (handler as unknown as (e: typeof event) => Promise<unknown>)(event)
 
-    expect(result).toEqual(mockUpdatedUser)
+    expect(result).toEqual(asReturned(mockUpdatedUser))
     expect(mockUpdateUser).toHaveBeenCalledWith({
       where: { id: 'user001' },
       data: { ptRoutineInWorkout: true },
@@ -203,7 +216,7 @@ describe('PATCH /api/auth/me', () => {
       mockUpdateUser.mockResolvedValueOnce(row)
       const event = makeEvent(body)
       const result = await (handler as unknown as (e: typeof event) => Promise<unknown>)(event)
-      expect(result).toEqual(row)
+      expect(result).toEqual(asReturned(row))
       return mockUpdateUser.mock.calls[0]![0].data
     }
 
@@ -368,5 +381,62 @@ describe('PATCH /api/auth/me', () => {
     expect(mockCreateError).not.toHaveBeenCalledWith(
       expect.objectContaining({ statusCode: 500 }),
     )
+  })
+
+  describe('Terms of Use (App Store Guideline 1.2): setting a bio', () => {
+    beforeEach(() => vi.stubEnv('NUXT_TERMS_ENFORCED', 'true'))
+    afterEach(() => vi.unstubAllEnvs())
+
+    const send = (body: unknown) => {
+      const event = makeEvent(body)
+      return (handler as unknown as (e: typeof event) => Promise<unknown>)(event)
+    }
+
+    test('enforcement off (the default): sets a bio without reading the terms', async () => {
+      vi.stubEnv('NUXT_TERMS_ENFORCED', '')
+      mockFindUser.mockResolvedValue({ termsVersion: null })
+      mockUpdateUser.mockResolvedValueOnce({ ...mockUpdatedUser, bio: 'hi' })
+
+      await send({ bio: 'hi' })
+
+      expect(mockFindUser).not.toHaveBeenCalled()
+      expect(mockUpdateUser).toHaveBeenCalledWith(expect.objectContaining({ data: { bio: 'hi' } }))
+    })
+
+    test('a caller who accepted the current version sets a bio', async () => {
+      mockUpdateUser.mockResolvedValueOnce({ ...mockUpdatedUser, bio: 'hi' })
+
+      await send({ bio: 'hi' })
+
+      expect(mockFindUser).toHaveBeenCalledWith({ where: { id: 'user001' }, select: { termsVersion: true } })
+      expect(mockUpdateUser).toHaveBeenCalledWith(expect.objectContaining({ data: { bio: 'hi' } }))
+    })
+
+    test.each([
+      ['never accepted', null],
+      ['accepted an outdated version', '2020-01-01'],
+    ])('403 terms_not_accepted for a bio when the caller has %s, and nothing else in the request is saved', async (_label, termsVersion) => {
+      mockFindUser.mockResolvedValueOnce({ termsVersion })
+
+      const thrown = await send({ bio: 'hi', profileVisibility: 'PUBLIC' }).catch((e: unknown) => e)
+
+      expect(thrown).toMatchObject({ statusCode: 403, data: { code: 'terms_not_accepted', currentVersion: TERMS_VERSION } })
+      expect(mockTransaction).not.toHaveBeenCalled()
+      expect(logger.error).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      ['clearing a bio with null', { bio: null }],
+      ['clearing a bio with a blank string', { bio: '   ' }],
+      ['other settings', { profileVisibility: 'PRIVATE', username: 'jane_doe' }],
+    ])('%s needs no acceptance', async (_label, body) => {
+      mockFindUser.mockResolvedValue({ termsVersion: null })
+      mockUpdateUser.mockResolvedValueOnce(mockUpdatedUser)
+
+      await send(body)
+
+      expect(mockFindUser).not.toHaveBeenCalled()
+      expect(mockUpdateUser).toHaveBeenCalled()
+    })
   })
 })

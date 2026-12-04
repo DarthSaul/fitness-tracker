@@ -1,5 +1,6 @@
 /**
- * Public marketing shell for the landing page and the privacy policy.
+ * Public marketing shell for the landing page, the privacy policy and the
+ * terms of use.
  *
  * Separate from `default` — which is shared with /login, /offline and /auth/* —
  * so those screens do not sprout a marketing header and footer.
