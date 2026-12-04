@@ -1,3 +1,5 @@
+import type { LoadType } from '@prisma/client'
+
 /** Shape returned by GET /api/programs for each program in the library. */
 export interface ProgramSummary {
   id: string
@@ -27,7 +29,7 @@ export interface ProgramDetail {
  * Prisma `LoadType`. BODYWEIGHT exercises log reps with no weight and trend
  * on the most reps in a set; EXTERNAL ones log weight and trend on e1RM.
  */
-export type LoadType = 'EXTERNAL' | 'BODYWEIGHT'
+export type { LoadType }
 
 /** Set detail nested inside ProgramExerciseDetail. */
 export interface ExerciseSetDetail {

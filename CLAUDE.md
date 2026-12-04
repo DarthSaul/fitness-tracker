@@ -702,7 +702,10 @@ reps in a set". Client contract: `docs/API_CONTRACT_BODYWEIGHT_EXERCISES.md`.
       `20261204120000_exercise_load_type` (expand-only, backfills from
       `equipment`), 15 new bodyweight catalog exercises and 16 new core ones
 - [ ] Apply the migration to the hosted DB **before merging**, then run
-      `pnpm catalog:create-missing -- --apply` to add the 31 new rows
+      `pnpm catalog:create-missing -- --apply` to add the 31 new rows, then
+      `pnpm catalog:details` as a dry run; if it reports updates (stale
+      `equipment` or `loadType` on existing rows), run
+      `pnpm catalog:details -- --apply`
 - [ ] iOS: hide weight and chart `bestReps` when `loadType` is
       `BODYWEIGHT`. Tracked in the app repo.
 

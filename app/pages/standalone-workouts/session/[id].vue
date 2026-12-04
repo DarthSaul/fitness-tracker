@@ -53,8 +53,7 @@ onMounted(async () => {
 function openLog(set: StandaloneWorkoutSet, exercise: StandaloneWorkoutExercise): void {
   const logged = getCompletedSet(set.id)
   editReps.value = logged?.reps ?? set.reps
-  // Bodyweight keeps any weight logged before, unseen, rather than wiping it.
-  editWeight.value = logged?.weight ?? set.weight
+  editWeight.value = initialLogWeight(logged?.weight, set.weight, exercise.exercise.loadType)
   editingBodyweight.value = isBodyweight(exercise)
   editingSet.value = set
 }
