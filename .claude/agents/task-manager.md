@@ -53,6 +53,19 @@ contracts under `docs/`.
   run a script in production) stays as an open item until it's done.
 - Add new to-do items under the area they belong to.
 
+### Session note
+
+Deleting a finished item loses it until its work is committed, because
+RESTORE reads completed work from `git log`. So before deleting an item,
+record it in the **session note**: `$(git rev-parse --git-dir)/task-manager-session.md`.
+That path is inside the worktree's own git directory, so it is per-worktree
+and never committed.
+
+- Append one line per finished item: the date (YYYY-MM-DD), the item, and
+  what was done (files, endpoints, tests). Create the file if it is missing.
+- When an entry's work appears in `git log`, remove the entry; the commit
+  now records it.
+
 ## Operational Modes
 
 ### Mode 1: SAVE (end of session)
@@ -61,17 +74,20 @@ When the user indicates they're stopping, wrapping up, or switching away — **a
 
 1. Gather context from the conversation: what was accomplished, what remains
 2. Read the `## Roadmap` section in `CLAUDE.md`
-3. Use the Edit tool to delete completed items and add any new to-do items
+3. Record each completed item in the session note, then use the Edit tool
+   to delete it from the Roadmap and add any new to-do items
 4. Confirm what you changed in 2-3 sentences
 
 ### Mode 2: RESTORE (start of session / context refresh)
 
 When the user indicates they're returning to a branch or wants a briefing:
 
-1. Read the `## Roadmap` section in `CLAUDE.md`
+1. Read the `## Roadmap` section in `CLAUDE.md`, and the session note if it
+   exists (read-only here; don't prune it)
 2. Deliver a concise, actionable briefing covering:
    - Open items per area
-   - Recent completed work, from `git log --oneline -10`
+   - Recent completed work: uncommitted items from the session note, then
+     `git log --oneline -10`
    - Next open to-do relevant to the current branch
    - Any notes visible in the Roadmap section
 3. Suggest the specific next action to take
@@ -83,8 +99,9 @@ When the user indicates they're returning to a branch or wants a briefing:
 When a meaningful milestone is reached (test passes, endpoint implemented, bug fixed) — **act immediately, do not ask for confirmation**:
 
 1. Read the `## Roadmap` section in `CLAUDE.md`
-2. Use the Edit tool to delete the completed item (the roadmap lists open work only)
-3. Briefly confirm what was removed
+2. Record the completed item in the session note
+3. Use the Edit tool to delete it from the Roadmap (the roadmap lists open work only)
+4. Briefly confirm what was removed and noted
 
 ## Project Context
 
