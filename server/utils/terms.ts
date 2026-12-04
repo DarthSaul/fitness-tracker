@@ -16,6 +16,9 @@ export const TERMS_NOT_ACCEPTED = 'terms_not_accepted'
 
 export const termsSelect = { termsVersion: true, termsAcceptedAt: true } satisfies Prisma.UserSelect
 
+/** The stored terms columns, typed from the schema. */
+export type TermsColumns = Prisma.UserGetPayload<{ select: typeof termsSelect }>
+
 /** The caller's acceptance state, as `GET /api/auth/me` and `POST /api/terms/accept` return it. */
 export interface TermsState {
   /** The version the client must show and accept. */
@@ -28,7 +31,7 @@ export interface TermsState {
   accepted: boolean
 }
 
-export function termsState(row: { termsVersion: string | null; termsAcceptedAt: Date | null }): TermsState {
+export function termsState(row: TermsColumns): TermsState {
   return {
     currentVersion: TERMS_VERSION,
     acceptedVersion: row.termsVersion,

@@ -1,5 +1,5 @@
 import type { Prisma, WeekStartDay } from '@prisma/client'
-import { termsSelect, termsState, type TermsState } from './terms'
+import { termsSelect, termsState, type TermsColumns, type TermsState } from './terms'
 
 /**
  * The signed-in user's own profile and settings, as GET and PATCH
@@ -30,9 +30,9 @@ export const meSelect = {
  * `terms` (TermsState), which also carries the current version, so a client
  * learns from the one call it already makes whether to show the terms.
  */
-export function toMePayload<T extends { termsVersion: string | null; termsAcceptedAt: Date | null }>(
+export function toMePayload<T extends TermsColumns>(
   user: T,
-): Omit<T, 'termsVersion' | 'termsAcceptedAt'> & { terms: TermsState } {
+): Omit<T, keyof TermsColumns> & { terms: TermsState } {
   const { termsVersion, termsAcceptedAt, ...rest } = user
   return { ...rest, terms: termsState({ termsVersion, termsAcceptedAt }) }
 }
