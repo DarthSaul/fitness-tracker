@@ -69,6 +69,11 @@ function toggleExercise(id: string): void {
   }
 }
 
+/** A bodyweight exercise logs no weight, so its set table drops the lb column. */
+function isBodyweight(ex: ExerciseGroupDetail['exercises'][number]): boolean {
+  return ex.exercise.loadType === 'BODYWEIGHT'
+}
+
 function isSetCompleted(exerciseSetId: string): boolean {
   return props.completedSets.has(exerciseSetId)
 }
@@ -294,9 +299,12 @@ async function saveUserNotes(exerciseId: string, notes: string): Promise<void> {
                 </template>
               </div>
 
-              <div class="grid grid-cols-5 items-center pb-2 text-caption2 font-semibold uppercase text-label-secondary">
+              <div
+                class="grid items-center pb-2 text-caption2 font-semibold uppercase text-label-secondary"
+                :class="isBodyweight(ex) ? 'grid-cols-4' : 'grid-cols-5'"
+              >
                 <span class="text-center font-medium">#</span>
-                <span class="text-center font-medium">lb</span>
+                <span v-if="!isBodyweight(ex)" class="text-center font-medium">lb</span>
                 <span class="text-center font-medium">Reps</span>
                 <span class="text-center font-medium">Effort</span>
                 <span class="text-center font-medium">Done</span>
@@ -310,6 +318,7 @@ async function saveUserNotes(exerciseId: string, notes: string): Promise<void> {
                   :loading="recordingSetId === set.id"
                   :editable="editable"
                   :is-swapped="hasSwap(ex.id)"
+                  :bodyweight="isBodyweight(ex)"
                   @edit="emit('edit', { type: 'template', exerciseSetId: set.id })"
                 />
                 <!-- Extra sets -->
@@ -320,6 +329,7 @@ async function saveUserNotes(exerciseId: string, notes: string): Promise<void> {
                   :completed-set="extraSet"
                   :loading="recordingSetId === extraSet.id"
                   :editable="editable"
+                  :bodyweight="isBodyweight(ex)"
                   @edit="emit('edit', { type: 'extra', completedSetId: extraSet.id, programExerciseId: ex.id })"
                 />
               </div>
@@ -455,9 +465,12 @@ async function saveUserNotes(exerciseId: string, notes: string): Promise<void> {
               </template>
             </div>
 
-            <div class="grid grid-cols-5 items-center pb-2 text-caption2 font-semibold uppercase text-label-secondary">
+            <div
+              class="grid items-center pb-2 text-caption2 font-semibold uppercase text-label-secondary"
+              :class="isBodyweight(group.exercises[0]) ? 'grid-cols-4' : 'grid-cols-5'"
+            >
               <span class="text-center font-medium">#</span>
-              <span class="text-center font-medium">lb</span>
+              <span v-if="!isBodyweight(group.exercises[0])" class="text-center font-medium">lb</span>
               <span class="text-center font-medium">Reps</span>
               <span class="text-center font-medium">Effort</span>
               <span class="text-center font-medium">Done</span>
@@ -471,6 +484,7 @@ async function saveUserNotes(exerciseId: string, notes: string): Promise<void> {
                 :loading="recordingSetId === set.id"
                 :editable="editable"
                 :is-swapped="hasSwap(group.exercises[0].id)"
+                :bodyweight="isBodyweight(group.exercises[0])"
                 @edit="emit('edit', { type: 'template', exerciseSetId: set.id })"
               />
               <!-- Extra sets -->
@@ -481,6 +495,7 @@ async function saveUserNotes(exerciseId: string, notes: string): Promise<void> {
                 :completed-set="extraSet"
                 :loading="recordingSetId === extraSet.id"
                 :editable="editable"
+                :bodyweight="isBodyweight(group.exercises[0])"
                 @edit="emit('edit', { type: 'extra', completedSetId: extraSet.id, programExerciseId: group.exercises[0].id })"
               />
             </div>

@@ -425,6 +425,70 @@ describe('GET /api/analytics/exercises/:exerciseId', () => {
     expect(result.history[0]!.bestE1rm).toBeNull()
   })
 
+  test('returns the exercise loadType so the client can pick the trend metric', async () => {
+    const bodyweight = { id: 'ex001', name: 'Pushups', loadType: 'BODYWEIGHT' }
+    mockFindUniqueExercise.mockResolvedValueOnce(bodyweight)
+    mockFindManyCompletedSets.mockResolvedValueOnce([])
+
+    const event = makeEvent()
+    const result = await (handler as unknown as (e: typeof event) => Promise<{
+      exercise: { id: string; name: string; loadType: string }
+    }>)(event)
+
+    expect(mockFindUniqueExercise).toHaveBeenCalledWith(expect.objectContaining({
+      select: { id: true, name: true, loadType: true },
+    }))
+    expect(result.exercise).toEqual(bodyweight)
+  })
+
+  test('bestReps is the most reps in a single set, weight or not', async () => {
+    mockFindUniqueExercise.mockResolvedValueOnce(mockExercise)
+    mockFindManyCompletedSets.mockResolvedValueOnce([
+      makeCompletedSet({ id: 'cs001', reps: 12, weight: null }),
+      makeCompletedSet({ id: 'cs002', reps: 15, weight: null }),
+      makeCompletedSet({ id: 'cs003', reps: null, weight: null }),
+      makeCompletedSet({ id: 'cs004', reps: 9, weight: null }),
+    ])
+
+    const event = makeEvent()
+    const result = await (handler as unknown as (e: typeof event) => Promise<{
+      history: { bestReps: number | null; bestE1rm: number | null }[]
+    }>)(event)
+
+    expect(result.history[0]!.bestReps).toBe(15)
+    expect(result.history[0]!.bestE1rm).toBeNull()
+  })
+
+  test('bestReps covers standalone sets too', async () => {
+    mockFindUniqueExercise.mockResolvedValueOnce(mockExercise)
+    mockFindManyCompletedSets.mockResolvedValueOnce([])
+    mockFindManyStandaloneSets.mockResolvedValueOnce([
+      makeStandaloneSet({ id: 'scs001', reps: 20, weight: null }),
+      makeStandaloneSet({ id: 'scs002', reps: 22, weight: null }),
+    ])
+
+    const event = makeEvent()
+    const result = await (handler as unknown as (e: typeof event) => Promise<{
+      history: { bestReps: number | null }[]
+    }>)(event)
+
+    expect(result.history[0]!.bestReps).toBe(22)
+  })
+
+  test('bestReps is null when no set in the session has reps', async () => {
+    mockFindUniqueExercise.mockResolvedValueOnce(mockExercise)
+    mockFindManyCompletedSets.mockResolvedValueOnce([
+      makeCompletedSet({ reps: null, weight: 135 }),
+    ])
+
+    const event = makeEvent()
+    const result = await (handler as unknown as (e: typeof event) => Promise<{
+      history: { bestReps: number | null }[]
+    }>)(event)
+
+    expect(result.history[0]!.bestReps).toBeNull()
+  })
+
   test('totalVolume sums reps × weight per session', async () => {
     // 10 × 135 = 1350, 8 × 155 = 1240 → 2590
     mockFindUniqueExercise.mockResolvedValueOnce(mockExercise)

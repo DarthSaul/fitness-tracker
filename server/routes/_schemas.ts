@@ -107,6 +107,12 @@ defineRouteMeta({
 								enum: ['REPS', 'TIME', 'DISTANCE'],
 								example: 'REPS',
 							},
+							loadType: {
+								type: 'string',
+								description: 'BODYWEIGHT sets log no weight and trend on reps; EXTERNAL sets log weight and trend on e1RM',
+								enum: ['EXTERNAL', 'BODYWEIGHT'],
+								example: 'EXTERNAL',
+							},
 						},
 					},
 					ExerciseInfo: {

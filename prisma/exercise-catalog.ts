@@ -10,12 +10,14 @@
  *   work (curls, raises, pushdowns, shrugs).
  * - `measuredBy` is how a set is counted: REPS, TIME (plank, wall sit) or
  *   DISTANCE (carries).
+ * - `loadType` is not stored here: `loadTypeFor` derives it from `equipment`
+ *   (BODYWEIGHT when nothing adds a load) and `exerciseDetails` adds it.
  *
  * Written by the seed on create and on every re-run, and to an existing
  * database by `scripts/catalog/apply-exercise-details.ts`. A new exercise in
  * the seed needs an entry here: `exercise-catalog.test.ts` fails without one.
  */
-import { Equipment as E, MeasuredBy as U, MovementPattern as P, MuscleGroup as M } from '@prisma/client'
+import { Equipment as E, LoadType, MeasuredBy as U, MovementPattern as P, MuscleGroup as M } from '@prisma/client'
 import { slugify } from '../shared/utils/slug'
 
 export interface ExerciseDetails {
@@ -75,6 +77,28 @@ export const EXERCISE_DETAILS: Record<string, ExerciseDetails> = {
     muscleFocus: [M.LATS, M.CHEST],
     equipment: [E.DUMBBELL, E.BENCH],
     movementPattern: P.ISOLATION,
+    measuredBy: U.REPS,
+  },
+
+  'Pushups': {
+    description: 'From a high plank with your hands just wider than your shoulders, lower your chest to the floor and press back up. Keep a rigid line from head to heels.',
+    muscleFocus: [M.CHEST, M.TRICEPS, M.SHOULDERS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.HORIZONTAL_PUSH,
+    measuredBy: U.REPS,
+  },
+  'Incline Pushups': {
+    description: 'A pushup with your hands raised on a bench or box. The incline takes some of your bodyweight off, making it a good regression or high-rep finisher.',
+    muscleFocus: [M.CHEST, M.TRICEPS, M.SHOULDERS],
+    equipment: [E.BODYWEIGHT, E.BENCH],
+    movementPattern: P.HORIZONTAL_PUSH,
+    measuredBy: U.REPS,
+  },
+  'Decline Pushups': {
+    description: 'A pushup with your feet raised on a bench or box. Raising the feet puts more of your bodyweight on your hands and shifts the work toward the upper chest and front delts.',
+    muscleFocus: [M.CHEST, M.SHOULDERS, M.TRICEPS],
+    equipment: [E.BODYWEIGHT, E.BENCH],
+    movementPattern: P.HORIZONTAL_PUSH,
     measuredBy: U.REPS,
   },
 
@@ -161,6 +185,14 @@ export const EXERCISE_DETAILS: Record<string, ExerciseDetails> = {
     muscleFocus: [M.SHOULDERS, M.UPPER_BACK],
     equipment: [E.CABLE, E.BAND],
     movementPattern: P.HORIZONTAL_PULL,
+    measuredBy: U.REPS,
+  },
+
+  'Pike Pushups': {
+    description: 'From a downward-dog position with your hips high, bend your elbows to lower the top of your head toward the floor between your hands, then press back up.',
+    muscleFocus: [M.SHOULDERS, M.TRICEPS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.VERTICAL_PUSH,
     measuredBy: U.REPS,
   },
 
@@ -522,6 +554,63 @@ export const EXERCISE_DETAILS: Record<string, ExerciseDetails> = {
     measuredBy: U.REPS,
   },
 
+  'Bodyweight Squats': {
+    description: 'Stand with your feet about shoulder-width apart and sit your hips down and back until your thighs are at least parallel, then stand back up. Keep your chest up and heels down.',
+    muscleFocus: [M.QUADS, M.GLUTES],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.SQUAT,
+    measuredBy: U.REPS,
+  },
+  'Jump Squats': {
+    description: 'Squat to parallel, then drive up explosively and leave the floor. Land softly on the balls of your feet and sink straight into the next rep.',
+    muscleFocus: [M.QUADS, M.GLUTES, M.CALVES],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.SQUAT,
+    measuredBy: U.REPS,
+  },
+  'Reverse Lunges': {
+    description: 'Step one foot back and lower until both knees are bent about 90°, then push through the front heel to return. Alternate legs or finish one side first.',
+    muscleFocus: [M.QUADS, M.GLUTES],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.LUNGE,
+    measuredBy: U.REPS,
+  },
+  'Lateral Lunges': {
+    description: 'Step wide to one side and sit your hips back over that foot, keeping the other leg straight, then push back to the start. Keep both feet flat.',
+    muscleFocus: [M.ADDUCTORS, M.GLUTES, M.QUADS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.LUNGE,
+    measuredBy: U.REPS,
+  },
+  'Rear Foot Elevated Split Squat': {
+    description: 'With your back foot resting on a bench behind you, lower until your front thigh is about parallel, then drive back up through the front heel.',
+    muscleFocus: [M.QUADS, M.GLUTES],
+    equipment: [E.BODYWEIGHT, E.BENCH],
+    movementPattern: P.LUNGE,
+    measuredBy: U.REPS,
+  },
+  'Step-Ups': {
+    description: 'Place one foot on a bench or box and drive through that heel to stand up on it, then lower under control. Avoid pushing off the back foot.',
+    muscleFocus: [M.QUADS, M.GLUTES],
+    equipment: [E.BODYWEIGHT, E.BENCH],
+    movementPattern: P.LUNGE,
+    measuredBy: U.REPS,
+  },
+  'Calf Raises': {
+    description: 'Stand on the balls of your feet, ideally on a step so your heels can drop below it, and rise as high as you can. Pause at the top and lower slowly.',
+    muscleFocus: [M.CALVES],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.ISOLATION,
+    measuredBy: U.REPS,
+  },
+  'Burpees': {
+    description: 'Squat down and place your hands on the floor, jump your feet back to a plank, lower your chest to the floor, then jump your feet back in and leap up with your arms overhead.',
+    muscleFocus: [M.QUADS, M.CHEST, M.GLUTES],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.SQUAT,
+    measuredBy: U.REPS,
+  },
+
   // ── Hinges ───────────────────────────────────────────────────────────────
   'Deadlift': {
     description: 'Pull a barbell from the floor to standing by driving through your legs and extending your hips, with a flat back and the bar close to your shins.',
@@ -576,6 +665,28 @@ export const EXERCISE_DETAILS: Record<string, ExerciseDetails> = {
     description: 'Hike a kettlebell between your legs, then snap your hips forward to swing it to chest height. The power comes from the hips, not the arms.',
     muscleFocus: [M.GLUTES, M.HAMSTRINGS],
     equipment: [E.KETTLEBELL],
+    movementPattern: P.HINGE,
+    measuredBy: U.REPS,
+  },
+
+  'Glute Bridge': {
+    description: 'Lie on your back with your knees bent and feet flat, and drive your hips up until your body forms a straight line from shoulders to knees. Squeeze your glutes at the top.',
+    muscleFocus: [M.GLUTES, M.HAMSTRINGS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.HINGE,
+    measuredBy: U.REPS,
+  },
+  'Single Leg Glute Bridge': {
+    description: 'A glute bridge driven through one foot, with the other leg extended or held to your chest. Keep your hips level as you rise.',
+    muscleFocus: [M.GLUTES, M.HAMSTRINGS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.HINGE,
+    measuredBy: U.REPS,
+  },
+  'Hyperextensions': {
+    description: 'On a hyperextension bench, hinge at the hips to lower your torso, then raise it until your body is in a straight line. Cross your arms or put your hands behind your head.',
+    muscleFocus: [M.LOWER_BACK, M.GLUTES, M.HAMSTRINGS],
+    equipment: [E.HYPEREXTENSION_BENCH],
     movementPattern: P.HINGE,
     measuredBy: U.REPS,
   },
@@ -688,6 +799,118 @@ export const EXERCISE_DETAILS: Record<string, ExerciseDetails> = {
     movementPattern: P.CORE,
     measuredBy: U.REPS,
   },
+  'Side Plank': {
+    description: 'Lie on one side and lift your hips so your body forms a straight line from head to feet, resting on your forearm and the side of your bottom foot. Switch sides halfway.',
+    muscleFocus: [M.OBLIQUES, M.ABS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.TIME,
+  },
+  'Hollow Body Hold': {
+    description: 'Lie on your back, press your lower back into the floor and lift your shoulders and straight legs a few inches off it, arms reaching overhead. Hold the banana shape.',
+    muscleFocus: [M.ABS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.TIME,
+  },
+  'Bird Dog': {
+    description: 'On hands and knees, extend the opposite arm and leg until they are level with your back, pause, then return and switch sides. Keep your hips square.',
+    muscleFocus: [M.ABS, M.LOWER_BACK],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+  'Flutter Kicks': {
+    description: 'Lie on your back with your lower back pressed down and legs straight a few inches off the floor, and kick them up and down in small, quick alternating strokes.',
+    muscleFocus: [M.ABS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.TIME,
+  },
+  'Hanging Knee Raise': {
+    description: 'Hang from a bar and draw your knees up toward your chest, curling your pelvis at the top, then lower without swinging. An easier step toward the hanging leg raise.',
+    muscleFocus: [M.ABS],
+    equipment: [E.PULL_UP_BAR],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+  'Plank Shoulder Taps': {
+    description: 'From a high plank with your feet wide, tap each hand to the opposite shoulder in turn, keeping your hips from rocking side to side.',
+    muscleFocus: [M.ABS, M.OBLIQUES],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+  'Crunches': {
+    description: 'Lie on your back with your knees bent and curl your shoulders off the floor, bringing your ribs toward your hips. Lower slowly without pulling on your neck.',
+    muscleFocus: [M.ABS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+  'Weighted Crunches': {
+    description: 'A crunch holding a weight plate or dumbbell on your chest. Curl your ribs toward your hips and lower under control.',
+    muscleFocus: [M.ABS],
+    equipment: [E.WEIGHT_PLATE, E.DUMBBELL],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+  'Weighted Plank': {
+    description: 'A forearm plank with a weight plate on your upper back, placed by a partner. Hold a straight line from head to heels and keep your abs braced.',
+    muscleFocus: [M.ABS],
+    equipment: [E.BODYWEIGHT, E.WEIGHT_PLATE],
+    movementPattern: P.CORE,
+    measuredBy: U.TIME,
+  },
+  'Lying Leg Raise': {
+    description: 'Lie on your back with your legs straight and raise them to vertical, then lower them slowly without letting your lower back arch off the floor.',
+    muscleFocus: [M.ABS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+  'Superman Hold': {
+    description: 'Lie face down and lift your arms, chest and legs off the floor at the same time, squeezing your glutes and upper back. Hold without craning your neck.',
+    muscleFocus: [M.LOWER_BACK, M.GLUTES],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.TIME,
+  },
+  'Windshield Wipers': {
+    description: 'Lie on your back with your legs raised to vertical and arms out wide, and lower your legs to one side and then the other under control, keeping your shoulders down.',
+    muscleFocus: [M.OBLIQUES, M.ABS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+  'Cable or Band Pallof Press': {
+    description: 'Stand side-on to a cable or anchored band at chest height and press the handle straight out from your chest, resisting the pull to rotate. Hold briefly, then return.',
+    muscleFocus: [M.OBLIQUES, M.ABS],
+    equipment: [E.CABLE, E.BAND],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+  'Cable or Band Woodchop': {
+    description: 'Stand side-on to a cable or anchored band and pull the handle diagonally across your body, rotating through your torso and pivoting your back foot.',
+    muscleFocus: [M.OBLIQUES, M.ABS],
+    equipment: [E.CABLE, E.BAND],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+  'Heel Taps': {
+    description: 'Lie on your back with your knees bent and shoulders slightly lifted, and reach side to side to tap each heel with the hand on that side.',
+    muscleFocus: [M.OBLIQUES, M.ABS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.REPS,
+  },
+  'Bear Plank Hold': {
+    description: 'On hands and knees, lift your knees an inch off the floor and hold, with your back flat and your hips level.',
+    muscleFocus: [M.ABS, M.SHOULDERS],
+    equipment: [E.BODYWEIGHT],
+    movementPattern: P.CORE,
+    measuredBy: U.TIME,
+  },
 }
 
 /**
@@ -709,6 +932,22 @@ export const CORE_EXERCISES: readonly string[] = [
   'Bodyweight Reverse Crunch',
   'Bodyweight Sit-Up',
   'Bodyweight V-Up',
+  'Side Plank',
+  'Hollow Body Hold',
+  'Bird Dog',
+  'Flutter Kicks',
+  'Hanging Knee Raise',
+  'Plank Shoulder Taps',
+  'Crunches',
+  'Weighted Crunches',
+  'Weighted Plank',
+  'Lying Leg Raise',
+  'Superman Hold',
+  'Windshield Wipers',
+  'Cable or Band Pallof Press',
+  'Cable or Band Woodchop',
+  'Heel Taps',
+  'Bear Plank Hold',
 ]
 
 /**
@@ -725,20 +964,54 @@ export const CORE_EXERCISES: readonly string[] = [
 export const CATALOG_ONLY_EXERCISES: readonly string[] = [
   'KB Renegade Rows',
   'KB Goblet Curls',
+  'Pushups',
+  'Bodyweight Squats',
+  'Incline Pushups',
+  'Decline Pushups',
+  'Pike Pushups',
+  'Jump Squats',
+  'Reverse Lunges',
+  'Lateral Lunges',
+  'Rear Foot Elevated Split Squat',
+  'Step-Ups',
+  'Glute Bridge',
+  'Single Leg Glute Bridge',
+  'Calf Raises',
+  'Hyperextensions',
+  'Burpees',
 ]
+
+/** Equipment that puts an external load on a set. */
+const LOAD_EQUIPMENT: ReadonlySet<E> = new Set<E>([
+  E.BARBELL, E.EZ_BAR, E.DUMBBELL, E.KETTLEBELL, E.CABLE, E.BAND, E.WEIGHT_PLATE,
+])
+
+/**
+ * BODYWEIGHT when none of the equipment adds a load (a bench, bar or dip
+ * station only supports the body), otherwise EXTERNAL. A loaded variant of a
+ * bodyweight move is its own "Weighted …" exercise with a WEIGHT_PLATE.
+ */
+export function loadTypeFor(equipment: readonly E[]): LoadType {
+  return equipment.some(e => LOAD_EQUIPMENT.has(e)) ? LoadType.EXTERNAL : LoadType.BODYWEIGHT
+}
+
+/** An entry's details plus the load type derived from its equipment. */
+export type CatalogDetails = ExerciseDetails & { loadType: LoadType }
 
 /**
  * Everything needed to create an exercise's row: name, a slug derived once
  * by `slugify`, the core flag from CORE_EXERCISES, and its catalog details.
  */
-export function catalogRowData(name: string): { name: string, slug: string, isCore: boolean } & Partial<ExerciseDetails> {
+export function catalogRowData(name: string): { name: string, slug: string, isCore: boolean } & Partial<CatalogDetails> {
   return { name, slug: slugify(name), isCore: CORE_EXERCISES.includes(name), ...exerciseDetails(name) }
 }
 
 /**
- * The details to write for an exercise, or nothing if the name has no entry
- * (the test suite fails before that can reach a real database).
+ * The details to write for an exercise, with its derived load type, or
+ * nothing if the name has no entry (the test suite fails before that can
+ * reach a real database).
  */
-export function exerciseDetails(name: string): Partial<ExerciseDetails> {
-  return EXERCISE_DETAILS[name] ?? {}
+export function exerciseDetails(name: string): Partial<CatalogDetails> {
+  const details = EXERCISE_DETAILS[name]
+  return details ? { ...details, loadType: loadTypeFor(details.equipment) } : {}
 }

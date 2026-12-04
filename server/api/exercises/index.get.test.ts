@@ -27,6 +27,7 @@ const SELECT = {
   equipment: true,
   movementPattern: true,
   measuredBy: true,
+  loadType: true,
 }
 
 const mockExercises = [

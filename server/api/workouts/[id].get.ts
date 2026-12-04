@@ -67,7 +67,7 @@ export default defineEventHandler(async (event) => {
             exercises: {
               orderBy: { order: 'asc' },
               include: {
-                exercise: { select: { id: true, name: true, description: true } },
+                exercise: { select: { id: true, name: true, description: true, loadType: true } },
                 sets: { orderBy: { setNumber: 'asc' } },
               },
             },
@@ -103,7 +103,7 @@ export default defineEventHandler(async (event) => {
       const replacementIds = [...swapMap.values()]
       const replacements = await prisma.exercise.findMany({
         where: { id: { in: replacementIds } },
-        select: { id: true, name: true, description: true },
+        select: { id: true, name: true, description: true, loadType: true },
       })
       const replacementMap = new Map(replacements.map((e: { id: string; name: string; description: string | null }) => [e.id, e]))
 

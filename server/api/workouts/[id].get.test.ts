@@ -196,6 +196,28 @@ describe('GET /api/workouts/:id', () => {
     expect(result.day).toEqual(mockDay)
   })
 
+  test('embeds loadType on day exercises and on swap replacements, so bodyweight sets hide weight', async () => {
+    const sessionWithSwap = {
+      ...mockSession,
+      workoutExerciseSwaps: [
+        { id: 'wes001', workoutSessionId: 'ws001', programExerciseId: 'pe001', replacementExerciseId: 'ex-pushups' },
+      ],
+    }
+    mockFindUniqueSession.mockResolvedValueOnce(sessionWithSwap)
+    mockFindFirstDay.mockResolvedValueOnce(mockDay)
+    mockFindManyExercise.mockResolvedValueOnce([])
+
+    const event = makeEvent()
+    await (handler as unknown as (e: typeof event) => Promise<unknown>)(event)
+
+    const dayArgs = mockFindFirstDay.mock.calls[0]![0]
+    expect(dayArgs.include.exerciseGroups.include.exercises.include.exercise)
+      .toEqual({ select: { id: true, name: true, description: true, loadType: true } })
+    expect(mockFindManyExercise).toHaveBeenCalledWith(expect.objectContaining({
+      select: { id: true, name: true, description: true, loadType: true },
+    }))
+  })
+
   test('rewrites exercise data when a workout exercise swap exists for a program exercise', async () => {
     const mockReplacementExercise = { id: 'ex-replacement', name: 'Incline Dumbbell Press', description: 'Targets upper chest' }
 

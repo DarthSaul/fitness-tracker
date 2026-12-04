@@ -79,6 +79,7 @@ export default defineEventHandler(async (event) => {
         equipment: true,
         movementPattern: true,
         measuredBy: true,
+        loadType: true,
       },
       orderBy: { name: 'asc' },
     })

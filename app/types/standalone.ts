@@ -1,3 +1,5 @@
+import type { LoadType } from './program'
+
 /**
  * One row of the on-demand workout catalog, `GET /api/catalog`: a curated
  * workout, which may belong to no collection. Title it by `name`.
@@ -27,7 +29,7 @@ export interface StandaloneWorkoutSet {
 export interface StandaloneWorkoutExercise {
   id: string
   order: number
-  exercise: { id: string, name: string, description: string | null }
+  exercise: { id: string, name: string, description: string | null, loadType: LoadType }
   sets: StandaloneWorkoutSet[]
 }
 

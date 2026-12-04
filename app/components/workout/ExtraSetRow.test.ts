@@ -159,4 +159,21 @@ describe('ExtraSetRow', () => {
     })
     expect(wrapper.find('div').classes()).not.toContain('opacity-50')
   })
+
+  test('a bodyweight extra set has no weight column', () => {
+    const wrapper = mount(ExtraSetRow, {
+      props: {
+        setNumber: 4,
+        completedSet: makeCompletedSet({ reps: 15, weight: null }),
+        loading: false,
+        editable: false,
+        bodyweight: true,
+      },
+      global: { stubs: { UIcon: true } },
+    })
+    const row = wrapper.find('div')
+    expect(row.classes()).toContain('grid-cols-4')
+    expect(row.findAll(':scope > *')).toHaveLength(4)
+    expect(row.text()).toContain('15')
+  })
 })

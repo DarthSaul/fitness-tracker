@@ -1,4 +1,5 @@
 import type { AnalyticsSessionEntry } from '~/composables/useAnalytics'
+import type { LoadType } from '~/types/program'
 
 /**
  * Geometry of the e1RM sparkline, in the SVG's own user units.
@@ -27,21 +28,44 @@ export interface SparklinePoint {
 }
 
 /**
+ * What a trend charts: e1RM for a loaded exercise, the most reps in a single
+ * set for a bodyweight one (which has no weight to estimate a 1RM from).
+ */
+export type TrendMetric = 'e1rm' | 'reps'
+
+export function trendMetricFor(loadType: LoadType | undefined): TrendMetric {
+  return loadType === 'BODYWEIGHT' ? 'reps' : 'e1rm'
+}
+
+/** A session's value for the metric, or null when it has none. */
+export function trendValue(session: AnalyticsSessionEntry, metric: TrendMetric): number | null {
+  return metric === 'reps' ? session.bestReps : session.bestE1rm
+}
+
+/** "185 lbs" for e1RM, "15 reps" for reps. */
+export function formatTrendValue(value: number, metric: TrendMetric): string {
+  if (metric === 'e1rm') return formatE1rm(value)
+  return `${value} ${value === 1 ? 'rep' : 'reps'}`
+}
+
+/**
  * Projects a chronological run of sessions onto sparkline coordinates.
  *
- * Sessions without an e1RM are dropped rather than plotted at zero, which
- * would read as a strength collapse. A single point is centred horizontally,
- * and a flat series is centred vertically — both avoid a divide-by-zero that
- * would otherwise emit NaN into the SVG and render nothing at all.
+ * Sessions without a value for the metric are dropped rather than plotted at
+ * zero, which would read as a strength collapse. A single point is centred
+ * horizontally, and a flat series is centred vertically — both avoid a
+ * divide-by-zero that would otherwise emit NaN into the SVG and render
+ * nothing at all.
  */
 export function buildSparkline(
   sessions: AnalyticsSessionEntry[],
   geometry: SparklineGeometry = SPARKLINE_GEOMETRY,
+  metric: TrendMetric = 'e1rm',
 ): SparklinePoint[] {
-  const plotted = sessions.filter(session => session.bestE1rm !== null)
+  const plotted = sessions.filter(session => trendValue(session, metric) !== null)
   if (plotted.length === 0) return []
 
-  const values = plotted.map(session => session.bestE1rm as number)
+  const values = plotted.map(session => trendValue(session, metric) as number)
   const min = Math.min(...values)
   const range = Math.max(...values) - min
 
@@ -52,7 +76,7 @@ export function buildSparkline(
 
     const y = range === 0
       ? geometry.padY + geometry.height / 2
-      : geometry.padY + geometry.height - (((session.bestE1rm as number) - min) / range) * geometry.height
+      : geometry.padY + geometry.height - (((values[index] as number) - min) / range) * geometry.height
 
     return { x, y, session }
   })

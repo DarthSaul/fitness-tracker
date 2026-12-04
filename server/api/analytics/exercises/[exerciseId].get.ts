@@ -2,7 +2,7 @@ defineRouteMeta({
   openAPI: {
     tags: ['Analytics'],
     summary: 'Get exercise history',
-    description: 'Returns the full history for a single exercise, one entry per completed session (program and standalone), ordered oldest to newest. Includes per-set e1RM (Epley formula) and session-level best e1RM and total volume. Standalone entries have type STANDALONE, null weekNumber/dayNumber, and a workoutLabel.',
+    description: 'Returns the full history for a single exercise, one entry per completed session (program and standalone), ordered oldest to newest. Includes per-set e1RM (Epley formula) and session-level best e1RM, most reps in a single set (bestReps) and total volume. exercise.loadType tells the client which to chart: e1RM for EXTERNAL, bestReps for BODYWEIGHT. Standalone entries have type STANDALONE, null weekNumber/dayNumber, and a workoutLabel.',
     responses: {
       200: { description: 'Exercise history with per-session set detail' },
       401: { description: 'Unauthorized' },
@@ -32,7 +32,7 @@ export default defineEventHandler(async (event) => {
   try {
     const exercise = await prisma.exercise.findUnique({
       where: { id: exerciseId },
-      select: { id: true, name: true },
+      select: { id: true, name: true, loadType: true },
     })
 
     if (!exercise) {
@@ -165,6 +165,9 @@ export default defineEventHandler(async (event) => {
     const history = Array.from(sessionMap.values()).map((entry) => {
       const e1rms = entry.sets.map((s) => s.e1rm).filter((v): v is number => v != null)
       const bestE1rm = e1rms.length > 0 ? Math.max(...e1rms) : null
+      // The bodyweight trend: the most reps in a single set.
+      const reps = entry.sets.map((s) => s.reps).filter((v): v is number => v != null)
+      const bestReps = reps.length > 0 ? Math.max(...reps) : null
 
       let totalVolume: number | null = null
       for (const set of entry.sets) {
@@ -182,6 +185,7 @@ export default defineEventHandler(async (event) => {
         workoutLabel: entry.workoutLabel,
         sets: entry.sets,
         bestE1rm,
+        bestReps,
         totalVolume,
       }
     })

@@ -12,6 +12,8 @@ const props = defineProps<{
   loading: boolean
   editable: boolean
   isSwapped?: boolean
+  /** A bodyweight exercise: no weight column. */
+  bodyweight?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -33,6 +35,8 @@ const interactiveClass = computed(() =>
     : '',
 )
 
+const gridClass = computed(() => (props.bodyweight ? 'grid-cols-4' : 'grid-cols-5'))
+
 function formatWeight(w: number | null | undefined): string {
   if (w == null) return '—'
   return `${w}`
@@ -50,8 +54,8 @@ function formatEffort(effortTarget: string | null | undefined): string {
   <div
     v-if="completedSet"
     data-testid="set-row"
-    class="grid grid-cols-5 select-none items-center py-2 text-subheadline tnum transition-colors"
-    :class="[interactiveClass, { 'opacity-50': loading }]"
+    class="grid select-none items-center py-2 text-subheadline tnum transition-colors"
+    :class="[gridClass, interactiveClass, { 'opacity-50': loading }]"
     :role="editable ? 'button' : undefined"
     :tabindex="editable ? 0 : undefined"
     @click="startEditing"
@@ -60,7 +64,7 @@ function formatEffort(effortTarget: string | null | undefined): string {
     @contextmenu.prevent
   >
     <span class="text-center text-caption font-medium text-ios-green">{{ set.setNumber }}</span>
-    <span class="text-center text-ios-green">{{ formatWeight(completedSet.weight) }}</span>
+    <span v-if="!bodyweight" class="text-center text-ios-green">{{ formatWeight(completedSet.weight) }}</span>
     <span class="text-center text-ios-green">{{ completedSet.reps ?? '—' }}</span>
     <span class="text-center text-caption text-label-tertiary">{{ formatEffort(set.effortTarget) }}</span>
     <span class="flex items-center justify-center">
@@ -72,8 +76,8 @@ function formatEffort(effortTarget: string | null | undefined): string {
   <div
     v-else
     data-testid="set-row"
-    class="grid grid-cols-5 items-center py-2 text-subheadline tnum transition-colors"
-    :class="[interactiveClass, { 'opacity-50': loading }]"
+    class="grid items-center py-2 text-subheadline tnum transition-colors"
+    :class="[gridClass, interactiveClass, { 'opacity-50': loading }]"
     :role="editable ? 'button' : undefined"
     :tabindex="editable ? 0 : undefined"
     @click="startEditing"
@@ -81,7 +85,7 @@ function formatEffort(effortTarget: string | null | undefined): string {
     @keydown.space.prevent="startEditing"
   >
     <span class="text-center text-caption font-medium text-label-secondary">{{ set.setNumber }}</span>
-    <span class="text-center text-label">{{ isSwapped ? '—' : formatWeight(set.weight) }}</span>
+    <span v-if="!bodyweight" class="text-center text-label">{{ isSwapped ? '—' : formatWeight(set.weight) }}</span>
     <span class="text-center text-label">{{ isSwapped ? '—' : (set.reps ?? '—') }}</span>
     <span class="text-center text-caption text-label-tertiary">{{ isSwapped ? '—' : formatEffort(set.effortTarget) }}</span>
     <span class="flex items-center justify-center gap-0.5">

@@ -3,7 +3,7 @@
  * program workout screen, minus warm-ups, swaps and Core.
  */
 <script setup lang="ts">
-import type { StandaloneWorkoutSet } from '~/types/standalone'
+import type { StandaloneWorkoutExercise, StandaloneWorkoutSet } from '~/types/standalone'
 
 definePageMeta({ layout: 'fullscreen' })
 
@@ -33,6 +33,8 @@ const {
 const editingSet = ref<StandaloneWorkoutSet | null>(null)
 const editReps = ref<number | null>(null)
 const editWeight = ref<number | null>(null)
+// The open set's exercise is bodyweight: the sheet asks for reps only.
+const editingBodyweight = ref(false)
 const completeOpen = ref(false)
 const abandonOpen = ref(false)
 const restTimerOpen = ref(false)
@@ -48,11 +50,17 @@ onMounted(async () => {
   await loadSession(String(route.params.id))
 })
 
-function openLog(set: StandaloneWorkoutSet): void {
+function openLog(set: StandaloneWorkoutSet, exercise: StandaloneWorkoutExercise): void {
   const logged = getCompletedSet(set.id)
   editReps.value = logged?.reps ?? set.reps
+  // Bodyweight keeps any weight logged before, unseen, rather than wiping it.
   editWeight.value = logged?.weight ?? set.weight
+  editingBodyweight.value = isBodyweight(exercise)
   editingSet.value = set
+}
+
+function isBodyweight(exercise: StandaloneWorkoutExercise): boolean {
+  return exercise.exercise.loadType === 'BODYWEIGHT'
 }
 
 async function saveLog(): Promise<void> {
@@ -169,9 +177,12 @@ function formatValue(value: number | null | undefined): string {
             <div v-for="exercise in group.exercises" :key="exercise.id">
               <p class="text-headline">{{ exercise.exercise.name }}</p>
 
-              <div class="grid grid-cols-5 items-center pb-1 pt-2 text-caption2 font-semibold uppercase text-label-secondary">
+              <div
+                class="grid items-center pb-1 pt-2 text-caption2 font-semibold uppercase text-label-secondary"
+                :class="isBodyweight(exercise) ? 'grid-cols-4' : 'grid-cols-5'"
+              >
                 <span class="text-center">#</span>
-                <span class="text-center">lb</span>
+                <span v-if="!isBodyweight(exercise)" class="text-center">lb</span>
                 <span class="text-center">Reps</span>
                 <span class="text-center">Effort</span>
                 <span class="text-center">Done</span>
@@ -181,9 +192,9 @@ function formatValue(value: number | null | undefined): string {
                 v-for="set in exercise.sets"
                 :key="set.id"
                 type="button"
-                class="grid w-full grid-cols-5 items-center py-2 text-subheadline tnum transition-colors hover:bg-label-secondary/10"
-                :class="{ 'opacity-50': recordingSetId === set.id }"
-                @click="openLog(set)"
+                class="grid w-full items-center py-2 text-subheadline tnum transition-colors hover:bg-label-secondary/10"
+                :class="[isBodyweight(exercise) ? 'grid-cols-4' : 'grid-cols-5', { 'opacity-50': recordingSetId === set.id }]"
+                @click="openLog(set, exercise)"
               >
                 <span
                   class="text-center text-caption font-medium"
@@ -191,7 +202,7 @@ function formatValue(value: number | null | undefined): string {
                 >
                   {{ set.setNumber }}
                 </span>
-                <span :class="isSetCompleted(set.id) ? 'text-center text-ios-green' : 'text-center text-label'">
+                <span v-if="!isBodyweight(exercise)" :class="isSetCompleted(set.id) ? 'text-center text-ios-green' : 'text-center text-label'">
                   {{ formatValue(isSetCompleted(set.id) ? getCompletedSet(set.id)?.weight : set.weight) }}
                 </span>
                 <span :class="isSetCompleted(set.id) ? 'text-center text-ios-green' : 'text-center text-label'">
@@ -226,10 +237,10 @@ function formatValue(value: number | null | undefined): string {
     <AppSheet
       v-model:open="logOpen"
       :title="editingSet ? `Set ${editingSet.setNumber}` : 'Log set'"
-      description="Enter the weight and reps you completed"
+      :description="editingBodyweight ? 'Enter the reps you completed' : 'Enter the weight and reps you completed'"
     >
       <div class="flex gap-4">
-        <label class="flex-1">
+        <label v-if="!editingBodyweight" class="flex-1">
           <span class="mb-1.5 block text-caption text-label-secondary">Weight (lbs)</span>
           <input
             v-model.number="editWeight"

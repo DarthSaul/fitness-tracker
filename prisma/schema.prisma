@@ -123,6 +123,15 @@ enum MeasuredBy {
   DISTANCE
 }
 
+// Exercise.loadType: whether a set carries an external load. BODYWEIGHT sets
+// log reps with no weight and trend on reps instead of e1RM. Derived from
+// equipment by prisma/exercise-catalog.ts (loadTypeFor); a loaded variant is
+// its own "Weighted …" exercise.
+enum LoadType {
+  EXTERNAL
+  BODYWEIGHT
+}
+
 enum Platform {
   IOS
 }
@@ -358,6 +367,7 @@ model Exercise {
   equipment       Equipment[]      @default([])
   movementPattern MovementPattern?
   measuredBy      MeasuredBy       @default(REPS)
+  loadType        LoadType         @default(EXTERNAL)
 
   programExercises           ProgramExercise[]
   userExerciseNotes          UserExerciseNote[]

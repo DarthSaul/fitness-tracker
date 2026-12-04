@@ -137,6 +137,20 @@ describe('POST /api/workouts', () => {
     })
   })
 
+  test('embeds each day exercise with its loadType, so bodyweight sets hide weight', async () => {
+    txMocks.findFirstUserProgram.mockResolvedValueOnce(mockActiveProgram)
+    txMocks.queryRawUnsafe.mockResolvedValueOnce([mockLockedProgram])
+    txMocks.findFirstSession.mockResolvedValueOnce(null)
+    txMocks.findFirstDay.mockResolvedValueOnce(mockDay)
+    txMocks.createSession.mockResolvedValueOnce(mockSession)
+
+    const event = makeEvent()
+    await (handler as unknown as (e: typeof event) => Promise<unknown>)(event)
+
+    expect(JSON.stringify(txMocks.findFirstDay.mock.calls[0]![0]))
+      .toContain('"exercise":{"select":{"id":true,"name":true,"loadType":true}}')
+  })
+
   test('live session (no body params) is created with status IN_PROGRESS', async () => {
     txMocks.findFirstUserProgram.mockResolvedValueOnce(mockActiveProgram)
     txMocks.queryRawUnsafe.mockResolvedValueOnce([mockLockedProgram])

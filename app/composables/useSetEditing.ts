@@ -46,6 +46,25 @@ export function useSetEditing(workout: SetEditingSource) {
     return false
   })
 
+  /**
+   * True when the open set belongs to a bodyweight exercise, so the drawer
+   * asks for reps only. A swap's replacement is already overlaid on the day;
+   * an ad-hoc set has no catalog exercise and keeps its weight field.
+   */
+  const isBodyweight = computed(() => {
+    const ctx = editingContext.value
+    if (!ctx || ctx.type === 'adhoc' || !day.value) return false
+    for (const group of day.value.exerciseGroups) {
+      for (const ex of group.exercises) {
+        const owns = ctx.type === 'template'
+          ? ex.sets.some(s => s.id === ctx.exerciseSetId)
+          : ex.id === ctx.programExerciseId
+        if (owns) return ex.exercise?.loadType === 'BODYWEIGHT'
+      }
+    }
+    return false
+  })
+
   /** Extra and ad-hoc sets always exist as records; a template set only once logged. */
   const canDelete = computed(() => {
     const ctx = editingContext.value
@@ -177,6 +196,7 @@ export function useSetEditing(workout: SetEditingSource) {
     editingSet,
     completedSet,
     isSwapped,
+    isBodyweight,
     canDelete,
     addingExtraSet,
     handleEdit,

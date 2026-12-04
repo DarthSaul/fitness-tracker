@@ -34,7 +34,7 @@ const {
 } = workout
 
 const {
-  editingContext, editingSet, completedSet, isSwapped, canDelete, addingExtraSet,
+  editingContext, editingSet, completedSet, isSwapped, isBodyweight, canDelete, addingExtraSet,
   handleEdit, cancelEdit, handleLog, handleDelete, handleAddExtraSet,
 } = useSetEditing(workout)
 
@@ -327,6 +327,7 @@ async function confirmDiscard(): Promise<void> {
         :loading="recordingSetId !== null"
         :can-delete="canDelete"
         :is-swapped="isSwapped"
+        :bodyweight="isBodyweight"
         @log="(reps, weight) => attempt(() => handleLog(reps, weight), 'Couldn\'t save the set')"
         @delete="attempt(handleDelete, 'Couldn\'t delete the set')"
         @close="cancelEdit"

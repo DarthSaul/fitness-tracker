@@ -111,7 +111,7 @@ describe('GET /api/workouts/active', () => {
             exercises: {
               orderBy: { order: 'asc' },
               include: {
-                exercise: { select: { id: true, name: true } },
+                exercise: { select: { id: true, name: true, loadType: true } },
                 sets: { orderBy: { setNumber: 'asc' } },
               },
             },
@@ -182,6 +182,23 @@ describe('GET /api/workouts/active', () => {
     expect(mockCreateError).not.toHaveBeenCalledWith(
       expect.objectContaining({ statusCode: 500 }),
     )
+  })
+
+  test('swap replacements carry loadType, so a bodyweight swap hides weight', async () => {
+    mockFindFirstSession.mockResolvedValueOnce({
+      ...mockSession,
+      workoutExerciseSwaps: [
+        { id: 'wes001', workoutSessionId: 'ws001', programExerciseId: 'pe001', replacementExerciseId: 'ex-pushups' },
+      ],
+    })
+    mockFindFirstDay.mockResolvedValueOnce(mockDay)
+    mockFindManyExercise.mockResolvedValueOnce([])
+
+    await (handler as unknown as (e: ReturnType<typeof makeEvent>) => Promise<unknown>)(makeEvent())
+
+    expect(mockFindManyExercise).toHaveBeenCalledWith(expect.objectContaining({
+      select: { id: true, name: true, description: true, loadType: true },
+    }))
   })
 
   test('rewrites exercise data when a workout exercise swap exists for a program exercise', async () => {

@@ -87,6 +87,16 @@ describe('GET /api/user-programs/active', () => {
     )
   })
 
+  test('embeds each exercise with its loadType, so bodyweight sets hide weight', async () => {
+    mockFindFirst.mockResolvedValueOnce(mockActiveProgram)
+
+    const event = { path: '/api/user-programs/active', context: { userId: 'user001' } }
+    await (handler as unknown as (e: typeof event) => Promise<unknown>)(event)
+
+    expect(JSON.stringify(mockFindFirst.mock.calls[0]![0]))
+      .toContain('"exercise":{"select":{"id":true,"name":true,"loadType":true}}')
+  })
+
   test('throws 404 when no active program exists', async () => {
     mockFindFirst.mockResolvedValueOnce(null)
 
