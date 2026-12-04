@@ -42,7 +42,7 @@ workout-tracker/
 │       └── rate-limit.ts      # Upstash rate limiting (no-op when KV not configured)
 ├── app/
 │   ├── pages/                 # File-based routing (Vue pages)
-│   │   ├── index.vue          # Public marketing landing page (the only SSR route)
+│   │   ├── index.vue          # Public marketing landing page (prerendered, like /privacy)
 │   │   └── home.vue           # Authenticated dashboard
 │   ├── components/
 │   │   ├── ios/               # Design-system primitives (<AppCard>, …)
@@ -69,10 +69,22 @@ Domain organized around immutable program definitions, mutable user progress, an
 - **Program library (immutable):** `Program → ProgramWeek → ProgramDay → ProgramExercise → ExerciseSet`
 - **Exercise catalog:** `Exercise` is keyed by unique `name` and carries a unique URL-safe `slug`, derived via `slugify` (`shared/utils/slug.ts`) only when the row is created. Slugs are write-once — exercise-media storage paths and deep links are filed under them — so the seed never regenerates one and a renamed exercise keeps its slug. Purchased demo clips live in the **private** `exercise-media` Storage bucket; rows store only object keys (`animationPath`/`posterPath`) and `GET /api/exercises/:id/info` signs them for 15 minutes on every read (`server/utils/exercise-media.ts`). The ledger is `media-manifest.json` (committed) plus the gitignored `media-manifest.private.json` (keys); see `docs/licenses/movekit.md`. Each exercise also carries `description`, `muscleFocus` (`MuscleGroup[]`, primary muscles, most-targeted first), `equipment` (`Equipment[]`, every option an "X or Y" name allows), `movementPattern` (`MovementPattern`, one per exercise; `ISOLATION` for single-joint work) and `measuredBy` (`REPS` / `TIME` / `DISTANCE`), for filtering in a future workout builder. `loadType` (`EXTERNAL` / `BODYWEIGHT`) is derived from `equipment` by `loadTypeFor`, never written by hand: `BODYWEIGHT` when nothing listed adds a load. Bodyweight sets log reps only (the clients hide weight) and trend on the most reps in a set (`bestReps`) instead of e1RM; a loaded version is its own "Weighted …" exercise, which a test enforces. Client contract: `docs/API_CONTRACT_BODYWEIGHT_EXERCISES.md`. Names lead with the implement — "DB …", "Barbell …", "KB …" — which a test enforces. Their source of truth is `prisma/exercise-catalog.ts`: the seed writes them on every run, and `pnpm catalog:details [-- --apply]` writes them to an existing DB without seeding. A new seeded exercise fails `prisma/exercise-catalog.test.ts` until it has an entry. `GET /api/exercises` returns them and filters on `muscle` / `equipment` / `pattern` / `measuredBy` (any-of within a param, AND across params, unknown value → 400). Client contract: `docs/API_CONTRACT_EXERCISE_CATALOG.md`.
 - **Standalone (on-demand) workouts:** `StandaloneWorkout (name, slug, category, order) → groups → exercises → sets`. The curated ones are the **on-demand workout catalog** (not the exercise catalog), listed by `GET /api/catalog`. Each has a non-blank `name` (clients title by it, never `"<category> #<order>"`) and a write-once `slug` (`slugify`, the seed's idempotency key). A curated workout **may belong to no** `StandaloneCollection`; `category` and `order` stay required, because released iOS builds decode both as non-optional in every embed. Uniqueness: `(collectionId, category, order)`, plus a raw partial index on `(category, order)` for curated rows with no collection. "Strength on the Go" (`STRENGTH_ON_THE_GO_SLUG`, `shared/utils/standalone-collections.ts`) is one collection among possibly many. `GET /api/standalone-workouts` with no `collection` returns only that one, because released iOS builds call it bare — never widen that default. Every embedded standalone workout carries `collection: { slug, name } | null`; tell curated from custom by `origin`, not by `collection`. Don't add the first curated workout with no collection until every supported iOS build decodes `collection` as optional. Client contracts: `docs/API_CONTRACT_ON_DEMAND_CATALOG.md`, `docs/API_CONTRACT_STANDALONE_COLLECTIONS.md`.
-- **Custom workouts ("My Workouts"):** a `StandaloneWorkout` is curated (`origin CURATED`, no owner, a name, slug, category and order, collection optional) or owned (`ownerId`, `origin USER`/`AI`, a name, no collection/category/order/slug); raw CHECKs `StandaloneWorkout_curated_or_owned` and `StandaloneWorkout_slug_curated_only`. Every lookup that reads or accepts a standaloneWorkoutId filters on `usableStandaloneWorkout(userId)` (`server/utils/standalone-workouts.ts`): curated, or the caller's own, not archived and not a draft, so anything else is 404, never 403. **History is never rewritten:** completed sets cascade from template sets, so PUT on a workout with sessions archives it and creates a new id (moving the user's scheduled dates from today onward), DELETE with sessions archives instead, and both are 409 during an in-progress session (`lockOwnedWorkoutForChange`). Archived workouts stay readable only through session embeds. A share of one carries no name. **Freestyle:** a session can build its own workout as it goes. Its workout is a draft (`isDraft`, owned, one session, at most one open per user via a partial unique index), changed only through the session-scoped routes under `/api/standalone-workout-sessions/:id/exercises`, which serialise on `lockFreestyleDraft` (`server/utils/freestyle-workouts.ts`), and settled by `PATCH …/complete { keep }`. Client contract: `docs/API_CONTRACT_CUSTOM_WORKOUTS.md` (§ Freestyle).
+- **Custom workouts ("My Workouts"):** a `StandaloneWorkout` is curated (`origin CURATED`, no owner, a name, slug, category and order, collection optional) or owned (`ownerId`, `origin USER`/`AI`, a name, no collection/category/order/slug); raw CHECKs `StandaloneWorkout_curated_or_owned` and `StandaloneWorkout_slug_curated_only`. Every lookup that reads or accepts a standaloneWorkoutId filters on `usableStandaloneWorkout(userId)` (`server/utils/standalone-workouts.ts`): curated, or the caller's own, not archived and not a draft, so anything else is 404, never 403. **History is never rewritten:** completed sets cascade from template sets, so PUT on a workout with sessions archives it and creates a new id (moving the user's scheduled dates from today onward), DELETE with sessions archives instead, and both are 409 during an in-progress session (`lockOwnedWorkoutForChange`). Archived workouts stay readable only through session embeds. A share of one carries no name, so **never re-run the `Post.sharedCollectionName` backfill**: a custom workout's share has no collection name by design and can't be told apart once its session is deleted (`SPEC-workout-shares.md`, custom-workouts amendment). **Freestyle:** a session can build its own workout as it goes. Its workout is a draft (`isDraft`, owned, one session, at most one open per user via a partial unique index), changed only through the session-scoped routes under `/api/standalone-workout-sessions/:id/exercises`, which serialise on `lockFreestyleDraft` (`server/utils/freestyle-workouts.ts`), and settled by `PATCH …/complete { keep }`. Client contract: `docs/API_CONTRACT_CUSTOM_WORKOUTS.md` (§ Freestyle).
 - **User progress (mutable):** `User`, `UserProgram` (saved/active + current position), `WorkoutSession`, `CompletedSet`
 - **A `UserProgram` row is one run, not one program.** A user can hold many rows per program. A run is open until `completedAt` (final day done, or ended early via `PATCH /api/user-programs/:id/complete`) or `archivedAt` (unsaved but kept for its history) is set; both are terminal and the row is never resumed or mutated again. Activating a terminal run resolves to the program's open run, creating a fresh one at week 1 — so `PATCH …/activate` can return a **different id** than it was given. Unsave (`DELETE /api/user-programs/:id`) never destroys completed workouts. "One open run per (user, program)" is a raw partial unique index (see the `schema.prisma` header), which is also what makes a double-save 409. Client contract: `docs/API_CONTRACT_RUNS_AND_EDITING.md`.
 - **Weekly goal and "this week":** `User.weeklyWorkoutGoalEnabled` / `weeklyWorkoutGoal` (1–7, raw CHECK, kept while disabled) / `weekStartDay` (default `SUNDAY`), owner-only on `/api/auth/me`. Every "this week" figure — `GET /api/weekly-goal` and the dashboard's `sessionsThisWeek` — goes through `weekBounds` (`server/utils/week.ts`): local `weekStartDay` 00:00 in an IANA zone, counting `completedAt`. Don't hand-roll week maths. Client contract: `docs/API_CONTRACT_WEEKLY_GOAL.md`.
+- **Notifications:** one inbox per user, with an APNs push per item
+  (`docs/notifications/SPEC-notifications.md`, operations in
+  `OPERATIONS.md`). A `Notification` row is written in the **same
+  transaction** as the event that caused it (outbox); the push is sent after
+  commit, best-effort, and a failed push never fails the request. Every
+  write is idempotent on `dedupeKey`. Status is derived from `readAt` /
+  `dismissedAt`. No notification crosses a block in either direction
+  (creating a block deletes the pair's notifications), nobody is notified of
+  their own actions, and none carries another user's workout data (ADR 001).
+  Reminders and stale-session cleanup run in `POST
+  /api/internal/notifications/sweep`, called every 5 minutes by the
+  `notifications-sweep` `pg_cron` job.
 - **Auth identities:** `Identity` (one User can have many — Google, Apple, email — keyed on `(provider, providerId)`)
 - **Auth tokens:** `RefreshToken` (hashed, 30-day, revocable)
 - **Push:** `DeviceToken` (APNs token per user device, soft-deletable)
@@ -165,6 +177,8 @@ migration.** In short:
 - Follow test-driven development: write failing tests before implementing features
 - Bug fixes must include a regression test that reproduces the issue before applying the fix
 - Run the relevant test suite after implementation to confirm tests pass
+- `vitest run --coverage` enforces 95% global thresholds. Branches has the
+  least headroom, so keep new code tested.
 
 ### Loading Skeletons
 
@@ -340,92 +354,11 @@ Server-side observability is live. **Do not use `console.log`/`console.error` in
 
 ## Roadmap
 
-**Current phase: Phase 7 — Desktop and the public front door** (Phase 6 is
-complete apart from Exercise skip UI and Core workouts)
+Open work only. Finished work is in the git history and in the client
+contracts under `docs/`.
 
-### Phase 0 — Init ✅
-- [x] Scaffold Nuxt 4 PWA (TypeScript, pnpm, Vercel deploy target)
-- [x] Configure PWA manifest and `@vite-pwa/nuxt`
-- [x] Set up AI harness: CLAUDE.md, subagents, PR template
+### Web client
 
-### Phase 1 — Foundation ✅
-- [x] Initialize Prisma schema with full domain model (9 models)
-- [x] Prisma client singleton (`server/utils/prisma.ts`)
-- [x] ExerciseGroup model, warmUp field, Brick House seed data
-- [x] OAuth routes (Google + Apple) via `nuxt-auth-utils`
-- [x] Auth middleware (`server/middleware/auth.ts`)
-- [x] Unit test harness
-- [x] Deploy to Vercel (initial production environment)
-
-### Phase 2 — API Iteration ✅
-- [x] User-program management endpoints (save, activate, deactivate)
-- [x] Workout session lifecycle (start → complete sets → complete day)
-- [x] Day/week advancement logic
-- [x] Program completion handling
-- [x] Document API with Scalar
-
-### Phase 3 — Frontend ✅ (mostly)
-- [x] Mobile-first layout with Tailwind + Nuxt UI
-- [x] Program browser page
-- [x] Active workout session UI
-- [x] Auth flow pages (login, callback)
-- [ ] PWA install / offline config
-
-### Phase 3.5 — Native iOS Client
-- [x] JWT infrastructure: `RefreshToken` model, `server/utils/jwt.ts`, dual-auth middleware
-- [x] Token refresh endpoint (`POST /api/auth/refresh`)
-- [x] Native Sign in with Apple (`POST /api/auth/native/apple`)
-- [x] Native Sign in with Google (`POST /api/auth/native/google`)
-- [x] Native logout with refresh token revocation
-- [x] Account deletion API (`DELETE /api/auth/me`) — cascades every user-owned
-      row, deletes the Supabase Auth user behind email identities first (so a
-      failure is retryable), and best-effort-removes feedback screenshots from
-      storage. Required by App Review Guideline 5.1.1(v). Web Settings has the
-      confirm-sheet UI (`useAuth().deleteAccount`); the iOS Settings row still
-      needs to be built in the app repo.
-- [x] APNs push infrastructure: `DeviceToken` model, `server/utils/apns.ts`
-- [x] Device token registration/unregistration (`POST /api/devices/register`, `DELETE /api/devices/:id`)
-- [x] CORS config (restricted to known web origin)
-- [x] Upstash rate limiting on auth endpoints
-- [ ] Wire up push notification triggers — tracked under **Notifications — API** below
-- [x] Apple web OAuth configuration — Services ID + key. The login screen hides
-      the Apple button unless **all five** `NUXT_OAUTH_APPLE_*` vars are set
-      (`runtimeConfig.public.appleAuthEnabled`), and that flag is computed at
-      **build** time — so a var present in the build env but missing at runtime
-      renders the button and then fails. Check the `apple.oauth.config` log line
-      for the runtime picture.
-
-### Phase 4 — Observability
-- [x] pino structured logging middleware
-- [x] Sentry error tracking (server) — client still pending
-- [x] Sentry performance tracing (API routes + Prisma)
-- [x] `/api/health` endpoint
-
-### Phase 5 — Polish & Iteration
-- [x] Workout history views
-- [ ] Additional programs seeded
-- [ ] Offline support (service worker caching)
-- [x] ~~Invite system~~ — dropped; registration is open
-- [ ] Accessibility review (aria-labels, aria-pressed, keyboard nav, screen reader testing)
-
-### Phase 6 — Web client parity with the iOS app
-- [x] Open registration (email allow-list removed, rate limiting extended)
-- [x] iOS semantic token layer (`app/assets/css/main.css`) + light/dark/system
-- [x] Design-system primitives (`app/components/ios/`)
-- [x] Five-tab shell with per-page headers, scroll title chip, resume banner
-- [x] DR. DUMBBELL branding, login hero, app icons
-- [x] History tab + session detail screens
-- [x] Real Settings screen (replaces the drawer and the stub page)
-- [x] Strength on the Go (library, detail, live session)
-- [x] Between-sets rest timer
-- [x] Edit completed workouts from History — `/history/:id/edit` renders
-      `<WorkoutSessionEditor>` (`app/components/workout/SessionEditor.vue`),
-      which loads a session by id alone and so needs no active program. The
-      program day page renders the same component. Set-drawer logic shared with
-      the live workout lives in `useSetEditing`. On a COMPLETED session every
-      change — including the date — persists immediately; only an EDITING
-      session has a Save step. Skip/un-skip is API-only until the skip UI below
-      lands.
 - [ ] **Exercise skip UI** — `POST|DELETE /api/workouts/:id/exercises/:peId/skip`
       exist and are tested server-side, but nothing calls them from the web
       client. Needs `useWorkoutSession` actions plus a control on
@@ -442,20 +375,6 @@ complete apart from Exercise skip UI and Core workouts)
       wrapper, which is invalid interactive nesting — fix it in the same pass by
       making "Start next workout" a real sibling button and dropping the
       whole-card click target.
-
-### Phase 7 — Desktop and the public front door
-- [x] Desktop shell — 1440px centred frame, 260px side rail replacing the tab
-      bar at `lg`, breadcrumbs replacing the `< Back` bar. Nav model and
-      breadcrumb map live in `app/composables/{useAppNav,useBreadcrumbs}.ts`;
-      chrome in `app/components/shell/`. Below `lg` the phone shell is
-      unchanged.
-- [x] Two-column layouts at `xl` on Home, Analytics, History and Programs
-- [x] Live workout on desktop — exercise flow beside a sticky control rail,
-      so progress, the rest timer and Complete stay put while scrolling
-- [x] Public marketing landing page at `/`; dashboard moved to `/home`
-- [x] Desktop layout for the sign-in screen
-- [x] SSR + prerender for `/` only, with SEO/OG meta and a corrected service
-      worker navigation fallback
 - [ ] **UI screenshots for the landing page** — the slots are wired and empty.
       Populate `SHOTS` in `app/components/marketing/HowItWorks.vue` (three
       phone captures at 390×844 CSS, DPR 2) and `SHOT` in
@@ -467,275 +386,120 @@ complete apart from Exercise skip UI and Core workouts)
       points at `/icons/icon-512.png` with `twitterCard: 'summary'`. Compose a
       1200×630 `public/img/og-cover.jpg` and switch to
       `summary_large_image`.
+- [ ] Screens the API already supports: social (`docs/API_CONTRACT_SOCIAL.md`,
+      index `docs/social/CAPABILITY_MAP.md`), My Workouts, weekly-goal
+      settings (the dashboard follows the stored `weekStartDay`, which only
+      iOS can change today), and scheduling a Strength on the Go workout with
+      the user-wide `GET /api/scheduled-workouts` calendar (the dashboard
+      still lists only the active run's days).
+- [ ] Show `runNumber` on History rows so repeat runs of one program are
+      distinguishable.
+- [ ] Manual unlink flow — UI to disconnect a specific provider Identity from
+      a User (covers the "I changed my Apple email" case). Account linking on
+      sign-in is implemented; this is the inverse operation.
+- [ ] Offline support (service-worker caching beyond the navigation fallback)
+- [ ] Accessibility review (aria-labels, aria-pressed, keyboard nav, screen
+      reader testing)
+- [ ] RPE tracking (optional, user-enabled in settings)
 
-### Social — API ✅ (web UI not started)
+### Design-system debt
 
-Follows, posts and safety. The API is complete and consumed by iOS; the
-web client has no social screens yet. Index:
-`docs/social/CAPABILITY_MAP.md`. Client contract:
-`docs/API_CONTRACT_SOCIAL.md`.
+- [ ] Hardcoded hex colours in the sparkline SVG (`#8b5cf6`, `#1e1b4b`,
+      `#c4b5fd`, `#94a3b8`) in `app/pages/analytics.vue` and
+      `app/components/workout/ExerciseTrendDrawer.vue`. Move them onto
+      semantic tokens.
+- [ ] Raw Tailwind type sizes (`text-lg`, `text-sm`, `text-xs`) in
+      `app/pages/home.vue` and `app/pages/analytics.vue` — migrate to the iOS
+      type scale.
+- [ ] Migrate the Analytics stat row to `AppStatTileGroup` / `AppStatTile`; it
+      hand-rolls its own `grid-cols-3`, which is why the group primitive has no
+      real consumer.
+- [ ] `text-white` is hardcoded on tint/brand backgrounds in ~10 places. Add an
+      `--color-on-tint` semantic token and migrate them together — doing one at
+      a time is worse than leaving them consistent.
+- [ ] `app/pages/settings.vue` renders a blank avatar for an account with an
+      empty name: `user?.name?.charAt(0)… ?? '?'` doesn't fall back, since `''`
+      is not nullish. `ShellSideNav` has the fix.
+- [ ] iPadOS desktop UA detection in `PwaInstallBanner.vue` — iPads in Safari
+      desktop-class mode report a `Macintosh` UA; extend `isIOS` to also check
+      `navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1`.
 
-**Product rule ([ADR 001](docs/social/ADR-001-workouts-always-private.md)):
-workouts are always private to their owner.**
-- Following someone or a public profile never exposes another user's workouts.
-- A **post** is how a user shares, and posts follow profile visibility.
-- The only workout-derived content another user can see:
-  - what the author puts in a post. A workout share carries just the
-    program's name.
-  - **the one exception, opt-out profile stats** (ADR 001 amendment): the
-    active program's **name** and **one count** of completed workouts.
-    - **Settings:** `showActiveProgram` and `showWorkoutCount`, both on by
-      default.
-    - **Who sees them:** the same rule as posts; the owner always sees both.
-    - **Where:** `GET /api/users/:id` only, via
-      `server/utils/profile-stats.ts`.
-    - **Closed:** any other workout-derived figure needs a new ADR. That
-      includes streaks, volume, PRs, program position and per-session data.
+### API and data
 
-- [x] Blocking (#131): a block hides each user from the other and removes
-      follows both ways
-- [x] User search and public profiles (#132)
-- [x] ~~Friendships~~ (#133): replaced by follows (#135); schema dropped in #137
-- [x] Posts (#134): create, edit and delete your own; a user's posts
-- [x] Follows and profile privacy (#135): one-way follows; private profiles
-      (the default) approve requests; going public auto-accepts pending ones;
-      you can remove a follower at any time
-- [x] Following feed (#136): your posts plus accepted follows, keyset-paginated
-- [x] Post photos (#138): ≤ 4 per post, EXIF/GPS stripped with `sharp`,
-      private bucket with 15-minute signed URLs
-- [x] Emoji reactions (#139): several distinct emoji per user, capped at 10;
-      who-reacted lists; blocked users excluded from counts and lists
-- [x] Workout shares (#140): text only, program name snapshotted
-- [x] Reports (#141): post or user, snapshot kept, Sentry alert per report;
-      runbook in `docs/social/MODERATION.md`
-- [x] Usernames and bios (#144, merged): unique lowercase `@username` for every
-      account (`user_` + 6 digits generated, changeable), searchable, in
-      `PublicUser`; optional 100-code-point bio
-- [ ] `username` `NOT NULL` migration, once #144 is deployed: re-run the
-      backfill, then set the constraint
-- [ ] Profile stats (`feat/social-profile-stats`): opt-out active program
-      name + completed workout count (ADR 001 amendment)
-- [x] **Sentry alert rule** for `social.report` in `dr-dumbbell-nuxt`
-      (`MODERATION.md` §1): enabled, so each new report emails the
-      moderator.
+- [ ] Sweep: remind for scheduled standalone workouts. Today it reminds only
+      for program days. "Started" means a `StandaloneWorkoutSession` for that
+      workout on that local date.
+- [ ] `ScheduledWorkout` contract migration: re-run the `userId` backfill (the
+      previous client inserted program rows without it), then set `userId`
+      `NOT NULL`.
+- [ ] `user_program_runs_reconcile` migration — re-run the `completedAt`
+      backfill and the duplicate-session cleanup from
+      `20260918120000_user_program_runs` (idempotent), but tighten the cleanup
+      so a session also survives if it has `notes`, a `WorkoutExerciseSwap` or
+      a `WorkoutExerciseSkip`, not only a `CompletedSet`/`CoreWorkout`. Force
+      `isActive = false` on terminal rows, and add
+      `CHECK (NOT ("isActive" AND ("completedAt" IS NOT NULL OR "archivedAt" IS NOT NULL)))`.
+- [ ] Add the first curated workout with no collection — only once every
+      supported iOS build decodes `collection` as optional.
+- [ ] Attach the MoveKit clips for the 5 exercises from #167 (Bodyweight
+      Reverse Crunch, Sit-Up, V-Up, KB Renegade Rows, KB Goblet Curls) in
+      production with `scripts/media/attach.ts`. Their rows were created on
+      2026-12-04 without media.
+- [ ] `GET /api/feedback` returns every user's feedback, unpaginated. Restrict
+      it to the caller's own unless they're an admin, and add a server-side cap
+      plus pagination (flagged by CodeRabbit on PR #93).
 - [ ] **Terms-of-use acceptance** before posting. App Store Guideline 1.2
       requires it alongside report and block; this is an app and legal
       change, not API work.
-- [ ] iOS social screens (the app repo), against `API_CONTRACT_SOCIAL.md`
-- [ ] Confirm `sharp` runs on Vercel, from the first real
-      `POST /api/post-photos` log
-- [ ] Admin route to remove another user's account. Today a moderator can
-      only act in SQL, which skips the Auth and Storage cleanup that
+- [ ] Admin route to remove another user's account. Today a moderator can only
+      act in SQL, which skips the Auth and Storage cleanup that
       `DELETE /api/auth/me` does.
-- [ ] Scheduled cleanup of unattached photos. Today they're swept only when
-      the same user uploads again.
-- [ ] Web client social UI
-- [x] `Post.sharedCollectionName` backfill re-run: folded into
-      `20261201120000_custom_standalone_workouts`, applied while no custom
-      workout exists. **Never run it again** — a custom workout's share has no
-      collection name by design and can't be told apart once its session is
-      deleted (`SPEC-workout-shares.md`, custom-workouts amendment).
+- [ ] Scheduled cleanup of unattached post photos. Today they're swept only
+      when the same user uploads again.
+- [ ] Confirm `sharp` runs on Vercel, from the first real
+      `POST /api/post-photos` log.
+- [ ] Notifications backlog:
+  - new post from someone you follow (fan-out on write is capped; decide
+    between per-follower rows and a feed-style query before building it)
+  - mid-week progress ("2 of 4 workouts done this week")
+  - staleness alert: page if no `notifications.sweep` log line appears for
+    30 min. Sentry only sees sweeps that fail, not ones that never run.
+  - indexes for the sweep's scans once `Notification` grows: retry
+    (`pushedAt IS NULL`, `createdAt`), stale dismissal (`type`,
+    `dismissedAt IS NULL`) and retention (`dismissedAt`, `createdAt`).
+    Partial indexes such as `(createdAt) WHERE "pushedAt" IS NULL` would
+    cover them.
+- [ ] Later: AI-generated workouts (`origin AI`), sharing a workout template
+      with other users.
 
-### Notifications — API (in progress)
+### iOS app (tracked in the app repo)
 
-One inbox per user, with an APNs push for each item. Spec:
-`docs/notifications/SPEC-notifications.md`.
+Listed here because each depends on an API contract in this repo.
 
-**Model**
-- A `Notification` row is written in the **same transaction** as the event
-  that caused it (outbox).
-- The push is sent after commit, best-effort. A failed push never fails the
-  request.
-- Every write is idempotent on `dedupeKey`.
-- Status is derived from `readAt` / `dismissedAt`: `unread` → `read` →
-  `dismissed`.
-
-**Rules**
-- No notification is created across a block in either direction, and creating
-  a block deletes the pair's notifications.
-- Nobody is notified of their own actions.
-- No notification carries another user's workout data (ADR 001).
-
-- [x] **v1 slice 1** (#146) — schema (`Notification`, `NotificationPreference`,
-      `User.timezone` / `workoutReminderMinute`), `server/utils/notifications.ts`,
-      inbox API (`GET /api/notifications`, `…/unread-count`, `PATCH …/:id`,
-      `POST …/read-all`, `GET|PATCH …/preferences`)
-- [x] **v1 slice 2** (#147) — social triggers:
-  - follow request
-  - new follower (public profile)
-  - request accepted, including requests auto-accepted on going public
-  - post reaction (one per post + reactor)
-  - block cleanup
-  - `FOLLOW_REQUEST` retracted on accept, decline or cancel
-- [ ] **v1 slice 3** — the sweep (`POST /api/internal/notifications/sweep`,
-      called every 5 min by Supabase `pg_cron` with a bearer secret):
-  - scheduled-workout reminders at the user's local reminder time, on the
-    workout's date or the day before (`User.workoutReminderDay`, migration
-    `20261002180000_workout_reminder_day`, to apply before deploy). One
-    setting per user, not per workout.
-  - an unfinished-workout reminder 4 h after an `IN_PROGRESS` session
-    started, program or standalone, auto-dismissed on complete
-  - push retry and retention
-- [ ] **Schedule the `pg_cron` job** once slice 3 is live in production:
-      `docs/notifications/OPERATIONS.md` steps 1–2. The secrets are already
-      set: Vault `notifications_cron_secret` / `notifications_sweep_url`, and
-      Vercel `NUXT_NOTIFICATIONS_CRON_SECRET`, production only.
-
-**Backlog**
-- [ ] New post from someone you follow (fan-out on write is capped. Decide
-      between per-follower rows and a feed-style query before building it)
-- [ ] Mid-week progress (e.g. "2 of 4 workouts done this week")
-- [ ] Staleness alert for the sweep: page if no `notifications.sweep` log line
-      appears for 30 min. Sentry only sees sweeps that fail, not ones that never
-      run.
-- [ ] Indexes for the sweep's scans once `Notification` grows. Today's queries
-      have no leading index: retry (`pushedAt IS NULL`, `createdAt`), stale
-      dismissal (`type`, `dismissedAt IS NULL`) and retention (`dismissedAt`,
-      `createdAt`). Partial indexes such as `(createdAt) WHERE "pushedAt" IS NULL`
-      would cover them. Fine while the table is small.
-- [ ] iOS wiring: inbox screen, push permission, device registration,
-      deep links from `target`, sending `timezone`. Tracked in the app repo;
-      check this off when iOS notifications v1 ships. Includes sign-out:
-      `SessionManager.signOut()` today calls no API at all, so a tapped Sign
-      Out must call `POST /api/auth/logout` with `{ refreshToken, deviceToken }`.
+- [ ] Account deletion row in Settings (`DELETE /api/auth/me`; App Review
+      Guideline 5.1.1(v)).
+- [ ] Social screens, against `docs/API_CONTRACT_SOCIAL.md`.
+- [ ] Notifications v1: inbox screen, push permission, device registration,
+      deep links from `target`, sending `timezone`. Includes sign-out:
+      `SessionManager.signOut()` today calls no API at all, so a tapped Sign Out
+      must call `POST /api/auth/logout` with `{ refreshToken, deviceToken }`.
       That also fixes the refresh token outliving sign-out. A forced sign-out
       must not send `deviceToken`.
-- [ ] iOS copy: tell users that deactivating a program silences reminders for
-      its scheduled workouts. The sweep only reminds about the active program
-      (`UserProgram.isActive`); the workouts stay scheduled. Show it in the
-      deactivate confirmation, and when scheduling on an inactive program.
-
-### Weekly workout goal
-
-Private, off by default. Spec: `docs/weekly-goal/SPEC-weekly-goal.md`.
-Client contract: `docs/API_CONTRACT_WEEKLY_GOAL.md`.
-
-- [x] API (`feat/weekly-workout-goal`):
-  - settings on `/api/auth/me`: enable, disable ("remove"), goal 1–7,
-    `weekStartDay`
-  - `GET /api/weekly-goal` for the "1/4 this week" card
-  - the dashboard's `sessionsThisWeek` on the same week
-- [x] Apply migration `20261006025703_weekly_workout_goal`: applied to the
-      hosted DB on 2026-10-06 at 05:56 UTC. It only adds columns.
-- [ ] iOS: settings rows (toggle, stepper, week-start picker) and the home
-      card. Send `timeZone` on every call. Tracked in the app repo.
-- [ ] Web: no settings UI yet. The web dashboard follows the stored
-      `weekStartDay`, which only iOS can change today.
-
-### Scheduling Strength on the Go workouts
-
-A `ScheduledWorkout` row is now a program day **or** a standalone workout
-(raw CHECK `ScheduledWorkout_one_kind`). At most one standalone per user per
-date. A program day and a standalone can share a date. Client contract:
-`docs/API_CONTRACT_SCHEDULED_WORKOUTS.md`.
-
-- [x] Schema, expand step (`feat/schedule-standalone-workouts`): migration
-      `20261013022859_schedule_standalone_workouts` makes the program fields
-      nullable, adds `userId` (backfilled) and `standaloneWorkoutId`. `POST`
-      now records `userId`, and `DELETE` checks ownership on either kind.
-- [x] Apply that migration to the hosted DB: applied 2026-11-18, a week
-      after #159 merged unmigrated. Until then every scheduled-workouts route
-      returned 500 in production (P2022 on the missing columns).
-- [x] API: `POST /api/scheduled-workouts` accepts `standaloneWorkoutId`, and
-      `GET` without `userProgramId` lists both kinds for the caller, with the
-      standalone workout attached.
-- [ ] iOS and web: a way to schedule a Strength on the Go workout, and the
-      calendar on the user-wide `GET`. The web dashboard still lists only the
-      active run's days.
-- [ ] Sweep: remind for scheduled standalone workouts. "Started" means a
-      `StandaloneWorkoutSession` for that workout on that local date.
-- [ ] Contract migration, once the expand deploy is live: re-run the `userId`
-      backfill (the previous client inserts program rows without it), then
-      set `userId` `NOT NULL`.
-
-### Custom workouts ("My Workouts")
-
-Users build their own standalone workouts from the exercise catalog; sessions,
-history, analytics, scheduling and sharing reuse the standalone stack.
-Client contract: `docs/API_CONTRACT_CUSTOM_WORKOUTS.md`.
-
-- [x] API (`feat-custom-workouts`): ownership and archive columns, the
-      visibility rule on every standalone lookup, `GET …/mine`, `POST`, `PUT`
-      and `DELETE /api/standalone-workouts`
-- [x] Apply migration `20261201120000_custom_standalone_workouts` to the
-      hosted DB: applied 2026-12-01 at 05:31 UTC, after PR #163's four. It
-      included the last re-run of the share backfill.
-- [ ] iOS: My Workouts list, builder (on `GET /api/exercises` filters), edit
-      and delete. Decode `category` / `order` / `collection` as optional in
-      every standalone embed. Tracked in the app repo.
-- [ ] Web: no UI yet
-- [x] Freestyle API (`feat/freestyle-workouts`): `isDraft` drafts, `POST
-      /api/standalone-workout-sessions/freestyle`, add/remove exercises and
-      sets on the session, finish with `{ keep }`, abandon deletes the draft
-- [x] Apply migration `20261202120000_freestyle_drafts` to the hosted DB:
-      applied 2026-12-02 at 04:13 UTC, before merging. Expand-only (one
-      defaulted column, a CHECK, a partial unique index).
-- [ ] iOS: freestyle builder; resume it when `active` shows
-      `standaloneWorkout.isDraft`. Tracked in the app repo.
-- [ ] Later: AI-generated workouts (`origin AI`), sharing a template with
-      other users
-
-### On-demand workout catalog
-
-Curated workouts stand on their own; a collection is optional. Client
-contract: `docs/API_CONTRACT_ON_DEMAND_CATALOG.md`.
-
-- [x] API (`feat/on-demand-catalog`): `slug`, backfilled `name`, optional
-      collection for curated rows, `GET /api/catalog`; web On Demand page
-      reads it
-- [x] Apply migration `20261203120000_on_demand_catalog` to the hosted DB:
-      applied 2026-12-03 at 23:57 UTC, before merging. Expand-only, but its
-      CHECK makes the previous seed (no `name`/`slug`) fail, so don't run an
-      old branch's seed against it.
-- [ ] iOS: title workouts from `name`, use `GET /api/catalog`, and decode
-      `collection` as optional in every standalone embed. Tracked in the app
-      repo.
-- [ ] Add the first curated workout with no collection — only once every
-      supported iOS build decodes `collection` as optional.
-
-### Bodyweight exercises
-
-`Exercise.loadType` hides the weight field and swaps the e1RM trend for "most
-reps in a set". Client contract: `docs/API_CONTRACT_BODYWEIGHT_EXERCISES.md`.
-
-- [x] Schema, catalog, API and web (`feat/bodyweight-exercises`): migration
-      `20261204120000_exercise_load_type` (expand-only, backfills from
-      `equipment`), 15 new bodyweight catalog exercises and 16 new core ones
-- [x] Apply the migration to the hosted DB: applied 2026-12-04, before
-      merging. `catalog:create-missing --apply` then created 36 rows: this
-      PR's 31 plus the 5 from #167 (3 core, KB Renegade Rows, KB Goblet
-      Curls) that production never got. Those 5 still need their MoveKit
-      clips attached (`scripts/media/attach.ts`). `catalog:details` reported
-      all 123 rows up to date.
-- [ ] iOS: hide weight and chart `bestReps` when `loadType` is
-      `BODYWEIGHT`. Tracked in the app repo.
-
-### Backlog
-- [ ] `user_program_runs_reconcile` migration — once the runs deploy is live everywhere: re-run the `completedAt` backfill and the duplicate-session cleanup from `20260918120000_user_program_runs` (idempotent) — but tighten the cleanup so a session also survives if it has `notes`, a `WorkoutExerciseSwap` or a `WorkoutExerciseSkip`, not only a `CompletedSet`/`CoreWorkout` (the applied migration omitted those three; its 3 deletions were checked beforehand and had none) — force `isActive = false` on terminal rows, and add `CHECK (NOT ("isActive" AND ("completedAt" IS NOT NULL OR "archivedAt" IS NOT NULL)))`. Deliberately not in the first migration: the previous deploy's activate route re-activates completed rows and would 500 against the CHECK.
-- [ ] Show `runNumber` on History rows so repeat runs of one program are distinguishable.
-- [ ] Configure Apple OAuth (web redirect flow — needed only when web frontend is built)
-- [ ] RPE tracking (optional, user-enabled in settings)
-- [ ] Fix iPadOS desktop UA detection in `PwaInstallBanner.vue` — iPads in Safari desktop-class mode (iPadOS 13+) report `Macintosh` UA; extend `isIOS` computed to also check `navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1`
-- [ ] Manual unlink flow — UI to disconnect a specific provider Identity from a User (covers the "I changed my Apple email" case). Account linking on sign-in is implemented; this is the inverse operation.
-- [ ] `GET /api/feedback` authorization gating — restrict results to the authenticated user's own feedback unless the caller has an admin role; only admins should see cross-user entries (flagged by CodeRabbit on PR #93).
-- [ ] `GET /api/feedback` pagination — add a hard server-side cap (e.g. `take: 100`) and cursor- or page-based pagination to prevent unbounded system-wide reads as the dataset grows (flagged by CodeRabbit on PR #93).
-- [ ] `app/pages/analytics.vue` hardcodes hex colours in the sparkline SVG (`#8b5cf6`, `#1e1b4b`, `#c4b5fd`, `#94a3b8`) — a design-system violation that is far more visible now the chart renders at desktop width. Move them onto semantic tokens.
-- [ ] Raw Tailwind type sizes (`text-lg`, `text-sm`, `text-xs`) still in `app/pages/home.vue` and `app/pages/analytics.vue` — migrate to the iOS type scale.
-- [ ] Migrate the Analytics stat row to `AppStatTileGroup` / `AppStatTile`; it hand-rolls its own `grid-cols-3`, which is why the group primitive has no real consumer.
-- [ ] `text-white` is hardcoded on tint/brand backgrounds in ~11 places (`CalendarStrip`, `PwaInstallBanner`, `ShellResumeBanner`, `pt/*Drawer`, `MarketingHowItWorks`, `offline`, `home`, `feedback`). Add an `--color-on-tint` semantic token and migrate them together — doing one at a time is worse than leaving them consistent.
-- [ ] `app/pages/settings.vue` has the same empty-name avatar bug fixed in `ShellSideNav`: `user?.name?.charAt(0) ?? '?'` renders blank for an account with an empty name, since `''` is not nullish.
-- [x] Achieve the 95% code coverage threshold. `vitest run --coverage` now
-      passes all four global thresholds (2026-10-05).
-
-      | Metric | Coverage |
-      |---|---|
-      | Statements | 98.8% |
-      | Branches | 96.5% |
-      | Functions | 98.2% |
-      | Lines | 99.2% |
-
-      Branches has the least headroom. Keep new code tested so the gate
-      stays green.
+- [ ] Copy: deactivating a program silences reminders for its scheduled
+      workouts (the sweep only reminds about the active program). Show it in
+      the deactivate confirmation, and when scheduling on an inactive program.
+- [ ] Weekly goal: settings rows (toggle, stepper, week-start picker) and the
+      home card. Send `timeZone` on every call.
+- [ ] Scheduling a Strength on the Go workout, and the calendar on the
+      user-wide `GET /api/scheduled-workouts`.
+- [ ] My Workouts: list, builder (on `GET /api/exercises` filters), edit and
+      delete; freestyle builder, resumed when `active` shows
+      `standaloneWorkout.isDraft`.
+- [ ] On-demand catalog: title workouts from `name`, use `GET /api/catalog`.
+      Decode `category` / `order` / `collection` as optional in every
+      standalone embed.
+- [ ] Bodyweight exercises: hide weight and chart `bestReps` when `loadType`
+      is `BODYWEIGHT`.
 
 ## Subagents
 

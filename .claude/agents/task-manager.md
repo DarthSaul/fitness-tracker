@@ -28,28 +28,30 @@ The agent reads and edits **only** the `## Roadmap` section — it does not touc
 
 ### Format
 
-The Roadmap section uses phase-grouped checkboxes with a `**Current phase:**` line at the top:
+The Roadmap lists **open work only**, grouped by area:
 
 ```markdown
 ## Roadmap
 
-**Current phase: Phase N — Name**
+Open work only. Finished work is in the git history and in the client
+contracts under `docs/`.
 
-### Phase 0 — Init ✅
-- [x] Completed item
-- [x] Another completed item
-
-### Phase 1 — Foundation 🔄
-- [x] Completed item
+### Web client
 - [ ] Outstanding item
 
-### Phase 2 — Next Phase
-- [ ] Planned item
+### Design-system debt
+### API and data
+### iOS app (tracked in the app repo)
 ```
 
-- `✅` marks a fully completed phase; `🔄` marks the active phase
-- Update `**Current phase:**` whenever the active phase changes
-- Add new to-do items under the current phase if work not already listed is being planned
+- When an item is finished, **delete it**; don't tick it. The git history
+  records it.
+- If a finished item carried a lasting rule (a "never do X", a deploy step,
+  a gotcha), tell the user it belongs in the relevant non-Roadmap section of
+  `CLAUDE.md` rather than dropping it silently.
+- A rollout step that must happen later (apply a migration before merging,
+  run a script in production) stays as an open item until it's done.
+- Add new to-do items under the area they belong to.
 
 ## Operational Modes
 
@@ -59,7 +61,7 @@ When the user indicates they're stopping, wrapping up, or switching away — **a
 
 1. Gather context from the conversation: what was accomplished, what remains
 2. Read the `## Roadmap` section in `CLAUDE.md`
-3. Use the Edit tool to check off completed items and add any new to-do items
+3. Use the Edit tool to delete completed items and add any new to-do items
 4. Confirm what you changed in 2-3 sentences
 
 ### Mode 2: RESTORE (start of session / context refresh)
@@ -68,9 +70,9 @@ When the user indicates they're returning to a branch or wants a briefing:
 
 1. Read the `## Roadmap` section in `CLAUDE.md`
 2. Deliver a concise, actionable briefing covering:
-   - Current phase and % complete (checked boxes vs total in that phase)
-   - Last completed item (most recently checked box)
-   - Next open to-do
+   - Open items per area
+   - Recent completed work, from `git log --oneline -10`
+   - Next open to-do relevant to the current branch
    - Any notes visible in the Roadmap section
 3. Suggest the specific next action to take
 
