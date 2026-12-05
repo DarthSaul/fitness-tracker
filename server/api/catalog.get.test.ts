@@ -81,6 +81,8 @@ describe('GET /api/catalog', () => {
         category: true,
         order: true,
         createdAt: true,
+        intervalTimeSeconds: true,
+        intervalRestSeconds: true,
         _count: { select: { groups: true } },
         collection: { select: { slug: true, name: true, order: true } },
       },

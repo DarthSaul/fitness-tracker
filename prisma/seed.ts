@@ -1,7 +1,8 @@
 import { PrismaClient, ExerciseGroupType } from '@prisma/client';
 import { slugify } from '../shared/utils/slug';
 import { CATALOG_ONLY_EXERCISES, CORE_EXERCISES, exerciseDetails } from './exercise-catalog';
-import { STRENGTH_ON_THE_GO_SLUG } from '../shared/utils/standalone-collections';
+import { STRENGTH_ON_THE_GO_SLUG, CORE_STRENGTH_SLUG } from '../shared/utils/standalone-collections';
+import { CORE_STRENGTH, CORE_STRENGTH_CATEGORY, CORE_STRENGTH_WORKOUTS } from './core-strength-workouts';
 
 const prisma = new PrismaClient();
 
@@ -8203,6 +8204,9 @@ interface StandaloneWorkoutInput {
 	collection?: string;
 	category: string;
 	order: number;
+	description?: string;
+	/** An interval workout (timed circuit): each exercise entry is one interval. */
+	interval?: { timeSeconds: number; restSeconds: number };
 	groups: SWGroupInput[];
 }
 
@@ -8749,6 +8753,29 @@ function collectStandaloneExerciseNames(
 	return names;
 }
 
+/**
+ * The Core Strength workouts (prisma/core-strength-workouts.ts) as seed input:
+ * one group whose exercise entries are the intervals in order, each with one
+ * set and no reps, since the work is timed.
+ */
+const coreStrengthWorkouts: StandaloneWorkoutInput[] = CORE_STRENGTH_WORKOUTS.map(
+	(workout) => ({
+		slug: workout.slug,
+		name: workout.name,
+		collection: CORE_STRENGTH_SLUG,
+		category: CORE_STRENGTH_CATEGORY,
+		order: workout.order,
+		description: workout.description,
+		interval: { timeSeconds: workout.timeSeconds, restSeconds: workout.restSeconds },
+		groups: [
+			{
+				type: ExerciseGroupType.STANDARD,
+				exercises: workout.intervals.map((name) => ({ name, sets: [ws(null)] })),
+			},
+		],
+	}),
+);
+
 /** The "Strength on the Go" collection's details; its slug is the shared constant. */
 const STRENGTH_ON_THE_GO = {
 	name: 'Strength on the Go',
@@ -8763,6 +8790,7 @@ const STRENGTH_ON_THE_GO = {
  * workout is never rewritten: completed sets cascade from its template sets.
  */
 async function seedStandaloneWorkouts(): Promise<void> {
+	// Core Strength names are core exercises, already upserted with isCore.
 	const exerciseNames = collectStandaloneExerciseNames(standaloneWorkouts);
 	for (const name of exerciseNames) {
 		await prisma.exercise.upsert({
@@ -8783,7 +8811,16 @@ async function seedStandaloneWorkouts(): Promise<void> {
 		create: { slug: STRENGTH_ON_THE_GO_SLUG, ...STRENGTH_ON_THE_GO },
 	});
 
-	const collectionIds = new Map([[STRENGTH_ON_THE_GO_SLUG, collection.id]]);
+	const coreStrength = await prisma.standaloneCollection.upsert({
+		where: { slug: CORE_STRENGTH_SLUG },
+		update: CORE_STRENGTH,
+		create: { slug: CORE_STRENGTH_SLUG, ...CORE_STRENGTH },
+	});
+
+	const collectionIds = new Map([
+		[STRENGTH_ON_THE_GO_SLUG, collection.id],
+		[CORE_STRENGTH_SLUG, coreStrength.id],
+	]);
 	const collectionId = (slug: string): string => {
 		const id = collectionIds.get(slug);
 		if (!id) throw new Error(`Unknown standalone collection "${slug}"`);
@@ -8792,7 +8829,7 @@ async function seedStandaloneWorkouts(): Promise<void> {
 
 	let created = 0;
 	let skipped = 0;
-	for (const workout of standaloneWorkouts) {
+	for (const workout of [...standaloneWorkouts, ...coreStrengthWorkouts]) {
 		const existing = await prisma.standaloneWorkout.findUnique({
 			where: { slug: workout.slug },
 		});
@@ -8808,6 +8845,9 @@ async function seedStandaloneWorkouts(): Promise<void> {
 				collectionId: workout.collection ? collectionId(workout.collection) : null,
 				category: workout.category,
 				order: workout.order,
+				intervalTimeSeconds: workout.interval?.timeSeconds ?? null,
+				intervalRestSeconds: workout.interval?.restSeconds ?? null,
+				description: workout.description,
 				groups: {
 					create: workout.groups.map((group, groupIdx) => ({
 						order: groupIdx + 1,
@@ -8906,6 +8946,7 @@ async function main(): Promise<void> {
 					originalSwaps: true,
 					replacementSwaps: true,
 					coreWorkoutExercises: true,
+					standaloneWorkoutExercises: true,
 				},
 			},
 		},

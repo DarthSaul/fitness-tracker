@@ -22,7 +22,7 @@ const me = { id: 'ca', name: 'Ada', avatarUrl: null, profileVisibility: 'PRIVATE
 const createdAt = new Date('2026-09-30T12:00:00.000Z')
 const row = (overrides = {}) => ({
   id: 'p1', authorId: 'ca', body: 'Leg day', createdAt, editedAt: null, author: me, photos: [],
-  sharedWorkoutKind: null, sharedProgramName: null, sharedCollectionName: null, ...overrides,
+  sharedWorkoutKind: null, sharedProgramName: null, sharedCollectionName: null, sharedCoreName: null, ...overrides,
 })
 
 function makeEvent(): Event {
@@ -164,7 +164,7 @@ describe('POST /api/posts', () => {
   })
 
   describe('sharing a workout', () => {
-    const programSession = (overrides = {}) => ({ userId: 'ca', status: 'COMPLETED', userProgram: { program: { name: 'Arm Farm 2' } }, ...overrides })
+    const programSession = (overrides = {}) => ({ userId: 'ca', status: 'COMPLETED', userProgram: { program: { name: 'Arm Farm 2' } }, coreWorkout: null, ...overrides })
 
     test('an own COMPLETED program session, no text → snapshots the program name; payload is text-only data', async () => {
       mockReadBody.mockResolvedValueOnce({ workoutSessionId: 's1' })
@@ -176,14 +176,19 @@ describe('POST /api/posts', () => {
 
       expect(mockFindSession).toHaveBeenCalledWith({
         where: { id: 's1' },
-        select: { userId: true, status: true, userProgram: { select: { program: { select: { name: true } } } } },
+        select: {
+          userId: true,
+          status: true,
+          userProgram: { select: { program: { select: { name: true } } } },
+          coreWorkout: { select: { completedAt: true, sourceStandaloneWorkout: { select: { name: true, origin: true } } } },
+        },
       })
       expect(mockCreate).toHaveBeenCalledWith({
-        data: { authorId: 'ca', body: '', sharedWorkoutKind: 'PROGRAM', sharedProgramName: 'Arm Farm 2', workoutSessionId: 's1' },
+        data: { authorId: 'ca', body: '', sharedWorkoutKind: 'PROGRAM', sharedProgramName: 'Arm Farm 2', sharedCoreName: null, workoutSessionId: 's1' },
         select: { id: true },
       })
       expect(event.node.res.statusCode).toBe(201)
-      expect(result.workout).toEqual({ programName: 'Arm Farm 2', collectionName: null })
+      expect(result.workout).toEqual({ programName: 'Arm Farm 2', collectionName: null, coreName: null })
     })
 
     test('an own COMPLETED standalone session → kind STANDALONE, snapshots the collection name, no program name', async () => {
@@ -200,7 +205,7 @@ describe('POST /api/posts', () => {
       expect(mockCreate.mock.calls[0]![0].data).toEqual({
         authorId: 'ca', body: 'Quick one', sharedWorkoutKind: 'STANDALONE', sharedProgramName: null, sharedCollectionName: 'Strength on the Go', standaloneSessionId: 'x1',
       })
-      expect(result.workout).toEqual({ programName: null, collectionName: 'Strength on the Go' })
+      expect(result.workout).toEqual({ programName: null, collectionName: 'Strength on the Go', coreName: null })
     })
 
     test('a custom workout\'s session snapshots no name at all: its name is the user\'s own workout data', async () => {
@@ -213,7 +218,7 @@ describe('POST /api/posts', () => {
       expect(mockCreate.mock.calls[0]![0].data).toEqual({
         authorId: 'ca', body: '', sharedWorkoutKind: 'STANDALONE', sharedProgramName: null, sharedCollectionName: null, standaloneSessionId: 'x2',
       })
-      expect(result.workout).toEqual({ programName: null, collectionName: null })
+      expect(result.workout).toEqual({ programName: null, collectionName: null, coreName: null })
     })
 
     test('a curated workout outside any collection shares like a custom one: no name, rendered "completed a workout"', async () => {
@@ -226,7 +231,35 @@ describe('POST /api/posts', () => {
       const result = await call(makeEvent())
 
       expect(mockCreate.mock.calls[0]![0].data).toMatchObject({ sharedWorkoutKind: 'STANDALONE', sharedProgramName: null, sharedCollectionName: null })
-      expect(result.workout).toEqual({ programName: null, collectionName: null })
+      expect(result.workout).toEqual({ programName: null, collectionName: null, coreName: null })
+    })
+
+    describe('a core finisher on the program session', () => {
+      const finishedAt = new Date('2026-12-05T12:30:00.000Z')
+
+      test.each([
+        ['a finished curated circuit snapshots its name', { completedAt: finishedAt, sourceStandaloneWorkout: { name: '6-Min Core: Classic', origin: 'CURATED' } }, '6-Min Core: Classic'],
+        ['a finished hand-built circuit snapshots "Core"', { completedAt: finishedAt, sourceStandaloneWorkout: null }, 'Core'],
+        ['a non-curated source never shares its name (ADR 001)', { completedAt: finishedAt, sourceStandaloneWorkout: { name: 'My secret abs', origin: 'USER' } }, 'Core'],
+        ['an unfinished circuit snapshots nothing', { completedAt: null, sourceStandaloneWorkout: { name: '6-Min Core: Classic', origin: 'CURATED' } }, null],
+        ['no circuit snapshots nothing', null, null],
+      ])('%s', async (_label, coreWorkout, expected) => {
+        mockReadBody.mockResolvedValueOnce({ workoutSessionId: 's1' })
+        mockFindSession.mockResolvedValueOnce(programSession({ coreWorkout }))
+
+        await call(makeEvent())
+
+        expect(mockCreate.mock.calls[0]![0].data).toMatchObject({ sharedWorkoutKind: 'PROGRAM', sharedCoreName: expected })
+      })
+
+      test('a standalone share never carries a core name', async () => {
+        mockReadBody.mockResolvedValueOnce({ standaloneSessionId: 'x1' })
+        mockFindStandalone.mockResolvedValueOnce({ userId: 'ca', status: 'COMPLETED', standaloneWorkout: { collection: { name: 'Core Strength' } } })
+
+        await call(makeEvent())
+
+        expect(mockCreate.mock.calls[0]![0].data).not.toHaveProperty('sharedCoreName')
+      })
     })
 
     test('a share can carry photos too', async () => {

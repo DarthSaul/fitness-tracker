@@ -70,6 +70,7 @@ describe('PATCH /api/workouts/:id/core-workout/complete', () => {
     expect(mockFindUniqueCoreWorkout).toHaveBeenLastCalledWith({
       where: { id: 'cw001' },
       include: {
+        sourceStandaloneWorkout: { select: { id: true, slug: true, name: true } },
         exercises: {
           orderBy: { order: 'asc' },
           include: { exercise: { select: { id: true, name: true } } },

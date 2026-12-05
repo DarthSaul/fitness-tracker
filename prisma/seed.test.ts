@@ -57,7 +57,7 @@ describe('seed.ts exercise slugs', () => {
 
 describe('seed.ts standalone collections', () => {
   test('upserts the Strength on the Go collection by its shared slug constant', () => {
-    expect(seedSource).toMatch(/import \{ STRENGTH_ON_THE_GO_SLUG \} from '\.\.\/shared\/utils\/standalone-collections'/)
+    expect(seedSource).toMatch(/import \{ STRENGTH_ON_THE_GO_SLUG\b[^}]*\} from '\.\.\/shared\/utils\/standalone-collections'/)
     expect(seedSource).toMatch(/prisma\.standaloneCollection\.upsert\(\{\s*where: \{ slug: STRENGTH_ON_THE_GO_SLUG \}/)
   })
 
@@ -108,5 +108,27 @@ describe('seed.ts standalone workout names and slugs', () => {
 
   test('slugs are unique', () => {
     expect(new Set(entries.map((e) => e.slug)).size).toBe(entries.length)
+  })
+})
+
+describe('seed.ts Core Strength collection', () => {
+  test('upserts the Core Strength collection by its shared slug constant', () => {
+    expect(seedSource).toMatch(/import \{ STRENGTH_ON_THE_GO_SLUG, CORE_STRENGTH_SLUG \} from '\.\.\/shared\/utils\/standalone-collections'/)
+    expect(seedSource).toMatch(/prisma\.standaloneCollection\.upsert\(\{\s*where: \{ slug: CORE_STRENGTH_SLUG \}/)
+  })
+
+  test('seeds every CORE_STRENGTH_WORKOUTS entry through the same skip-if-exists loop', () => {
+    expect(seedSource).toMatch(/import \{[^}]*CORE_STRENGTH_WORKOUTS[^}]*\} from '\.\/core-strength-workouts'/)
+    expect(seedSource).toMatch(/for \(const workout of \[\.\.\.standaloneWorkouts, \.\.\.coreStrengthWorkouts\]\)/)
+  })
+
+  test('writes the interval on create', () => {
+    const createBlock = seedSource.slice(seedSource.indexOf('prisma.standaloneWorkout.create('))
+    expect(createBlock.slice(0, 600)).toMatch(/intervalTimeSeconds: workout\.interval\?\.timeSeconds \?\? null,\s*intervalRestSeconds: workout\.interval\?\.restSeconds \?\? null,/)
+  })
+
+  test('a stale core exercise still used by a standalone workout is unflagged, not deleted', () => {
+    const cleanup = seedSource.slice(seedSource.indexOf('const staleCore'))
+    expect(cleanup.slice(0, 600)).toMatch(/standaloneWorkoutExercises: true,/)
   })
 })

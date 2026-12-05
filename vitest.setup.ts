@@ -23,6 +23,7 @@ import { assertTermsAccepted, termsSelect, termsState } from './server/utils/ter
 import { weekBounds, parseTimeZoneParam, completedWorkoutsBetween } from './server/utils/week'
 import { notificationSelect, toNotificationPayload, inboxWhere, notificationKeys } from './server/utils/notifications'
 import { CUSTOM_WORKOUT_LIMITS, usableStandaloneWorkout, standaloneWorkoutDetailInclude, parseCustomWorkoutInput, assertCatalogExercises, assertCatalogExerciseIds, customWorkoutGroupsCreate, localDateUtc, lockOwnedWorkoutForChange, lockUsableStandaloneWorkout, standaloneSessionDetailInclude, loadStandaloneSessionDetail } from './server/utils/standalone-workouts'
+import { coreWorkoutInclude, intervalWorkoutPlan } from './server/utils/core-workouts'
 import { FREESTYLE_DEFAULT_SET_COUNT, freestyleDefaultName, parseFreestyleName, lockFreestyleDraft, closeGroupOrderGap, closeSetNumberGap, prescriptionFromLogged } from './server/utils/freestyle-workouts'
 import { WORKOUT_RATING_COMMENT_MAX, workoutRatingSelect, parseWorkoutRatingInput, rateSession, clearSessionRating } from './server/utils/workout-ratings'
 import { NOTIFICATION_TYPES, formatReminderTime, parseReminderTime, isValidTimeZone, loadNotificationPreferences, parseReminderDay, formatReminderDay } from './server/utils/notification-preferences'
@@ -360,6 +361,10 @@ vi.stubGlobal('lockUsableStandaloneWorkout', lockUsableStandaloneWorkout)
 vi.stubGlobal('assertCatalogExerciseIds', assertCatalogExerciseIds)
 vi.stubGlobal('standaloneSessionDetailInclude', standaloneSessionDetailInclude)
 vi.stubGlobal('loadStandaloneSessionDetail', loadStandaloneSessionDetail)
+// Core workouts: the real include and interval-plan lookup, run against each
+// test's mocked transaction client.
+vi.stubGlobal('coreWorkoutInclude', coreWorkoutInclude)
+vi.stubGlobal('intervalWorkoutPlan', intervalWorkoutPlan)
 // Freestyle sessions: the real lock, renumbering and helpers, run against
 // each test's mocked transaction client.
 vi.stubGlobal('FREESTYLE_DEFAULT_SET_COUNT', FREESTYLE_DEFAULT_SET_COUNT)

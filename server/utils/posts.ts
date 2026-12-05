@@ -24,6 +24,7 @@ export const postSelect = {
   sharedWorkoutKind: true,
   sharedProgramName: true,
   sharedCollectionName: true,
+  sharedCoreName: true,
 } satisfies Prisma.PostSelect
 
 export type PostRow = Prisma.PostGetPayload<{ select: typeof postSelect }>
@@ -53,9 +54,11 @@ export interface PostPayload {
    * A program workout has programName; a standalone one has collectionName
    * (e.g. "Strength on the Go"), which is null for a custom workout, a
    * curated workout in no collection, or a share made by the previous deploy
-   * after the backfill ran. The other is always null.
+   * after the backfill ran. The other is always null. coreName is a program
+   * workout's finished core finisher: a curated circuit's name (e.g. "6-Min
+   * Core: Classic") or "Core" for one built by hand; null otherwise.
    */
-  workout: { programName: string | null, collectionName: string | null } | null
+  workout: { programName: string | null, collectionName: string | null, coreName: string | null } | null
 }
 
 /**
@@ -80,7 +83,9 @@ export async function toPostPayloads(rows: PostRow[], viewerId: string): Promise
     photos: row.photos.map((p) => ({ id: p.id, url: signed.urls.get(p.storagePath)!, width: p.width, height: p.height })),
     photosExpireAt: row.photos.length > 0 ? signed.expiresAt : null,
     reactions: reactions.get(row.id) ?? [],
-    workout: row.sharedWorkoutKind ? { programName: row.sharedProgramName, collectionName: row.sharedCollectionName } : null,
+    workout: row.sharedWorkoutKind
+      ? { programName: row.sharedProgramName, collectionName: row.sharedCollectionName, coreName: row.sharedCoreName ?? null }
+      : null,
   }))
 }
 

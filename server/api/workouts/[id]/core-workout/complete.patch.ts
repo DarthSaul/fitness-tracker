@@ -75,12 +75,7 @@ export default defineEventHandler(async (event) => {
 
     const updated = await prisma.coreWorkout.findUnique({
       where: { id: coreWorkout.id },
-      include: {
-        exercises: {
-          orderBy: { order: 'asc' },
-          include: { exercise: { select: { id: true, name: true } } },
-        },
-      },
+      include: coreWorkoutInclude,
     })
 
     if (!updated) {

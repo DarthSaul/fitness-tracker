@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
       include: {
         _count: { select: { completedSets: true } },
         standaloneWorkout: {
-          select: { id: true, category: true, order: true, name: true, origin: true, isDraft: true, collection: { select: { slug: true, name: true } } },
+          select: { id: true, category: true, order: true, name: true, origin: true, isDraft: true, intervalTimeSeconds: true, intervalRestSeconds: true, collection: { select: { slug: true, name: true } } },
         },
       },
     })

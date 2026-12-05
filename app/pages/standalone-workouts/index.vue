@@ -35,9 +35,13 @@ interface CollectionGroup { key: string, title: string, categories: CategoryGrou
 
 // The endpoint orders by collection (collection-less last), then category and
 // order, so grouping in first-seen order preserves it.
+//
+// Interval workouts (Core Strength) are hidden until the web has an interval
+// timer: the session page here is a rep-and-weight logger, which can't run one.
 const collections = computed<CollectionGroup[]>(() => {
   const groups = new Map<string, CollectionGroup>()
   for (const workout of workouts.value ?? []) {
+    if (workout.intervalTimeSeconds !== null) continue
     const key = workout.collection?.slug ?? ''
     let group = groups.get(key)
     if (!group) {
