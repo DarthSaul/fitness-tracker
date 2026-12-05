@@ -411,6 +411,13 @@ export const EXERCISE_DETAILS: Record<string, ExerciseDetails> = {
     movementPattern: P.VERTICAL_PUSH,
     measuredBy: U.REPS,
   },
+  'Weighted Dips': {
+    description: 'A parallel-bar dip with a plate hung from a dip belt, or a weight vest. Lower until your upper arms are about parallel to the floor, then press up.',
+    muscleFocus: [M.TRICEPS, M.CHEST, M.SHOULDERS],
+    equipment: [E.BODYWEIGHT, E.DIP_STATION, E.WEIGHT_PLATE],
+    movementPattern: P.VERTICAL_PUSH,
+    measuredBy: U.REPS,
+  },
   'Cable or Band Pushdowns': {
     description: 'Push a cable attachment or band down from chest height until your arms are straight, keeping your elbows pinned at your sides.',
     muscleFocus: [M.TRICEPS],
@@ -979,6 +986,7 @@ export const CATALOG_ONLY_EXERCISES: readonly string[] = [
   'Calf Raises',
   'Hyperextensions',
   'Burpees',
+  'Weighted Dips',
 ]
 
 /** Equipment that puts an external load on a set. */
