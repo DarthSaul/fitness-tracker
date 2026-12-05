@@ -26,8 +26,9 @@ export interface ProgramDetail {
 }
 
 /**
- * Prisma `LoadType`. BODYWEIGHT exercises log reps with no weight and trend
- * on the most reps in a set; EXTERNAL ones log weight and trend on e1RM.
+ * Prisma `LoadType`. BODYWEIGHT and BAND exercises log reps with no weight
+ * and trend on the most reps in a set; EXTERNAL ones log weight and trend on
+ * e1RM, as does an unknown value. Branch on `logsWeight` (`~/utils/workout`).
  */
 export type { LoadType }
 

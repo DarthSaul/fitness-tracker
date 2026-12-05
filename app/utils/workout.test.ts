@@ -1,5 +1,6 @@
 import { describe, test, expect } from 'vitest'
-import { findNextActiveExercise, initialLogWeight } from './workout'
+import type { LoadType } from '~/types/program'
+import { findNextActiveExercise, initialLogWeight, logsWeight } from './workout'
 
 describe('initialLogWeight', () => {
   test('a logged weight wins for either load type', () => {
@@ -15,6 +16,29 @@ describe('initialLogWeight', () => {
   // submitted without the user ever seeing it.
   test('an unlogged BODYWEIGHT set ignores a prescribed weight', () => {
     expect(initialLogWeight(null, 135, 'BODYWEIGHT')).toBeNull()
+  })
+
+  test('an unlogged BAND set ignores a prescribed weight', () => {
+    expect(initialLogWeight(null, 135, 'BAND')).toBeNull()
+  })
+})
+
+describe('logsWeight', () => {
+  test('only an EXTERNAL exercise logs a weight', () => {
+    expect(logsWeight('EXTERNAL')).toBe(true)
+    expect(logsWeight('BODYWEIGHT')).toBe(false)
+    expect(logsWeight('BAND')).toBe(false)
+  })
+
+  test('an exercise with no load type keeps the weight field', () => {
+    expect(logsWeight(undefined)).toBe(true)
+    expect(logsWeight(null)).toBe(true)
+  })
+
+  // A PWA tab on an older bundle can receive a value a newer server added.
+  // The contract decodes it as EXTERNAL: an empty weight field is harmless.
+  test('an unknown load type keeps the weight field', () => {
+    expect(logsWeight('MYSTERY' as LoadType)).toBe(true)
   })
 })
 

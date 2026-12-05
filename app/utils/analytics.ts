@@ -1,5 +1,6 @@
 import type { AnalyticsSessionEntry } from '~/composables/useAnalytics'
 import type { LoadType } from '~/types/program'
+import { logsWeight } from './workout'
 
 /**
  * Geometry of the e1RM sparkline, in the SVG's own user units.
@@ -29,12 +30,13 @@ export interface SparklinePoint {
 
 /**
  * What a trend charts: e1RM for a loaded exercise, the most reps in a single
- * set for a bodyweight one (which has no weight to estimate a 1RM from).
+ * set for a reps-only one (bodyweight or band, with no weight to estimate a
+ * 1RM from).
  */
 export type TrendMetric = 'e1rm' | 'reps'
 
 export function trendMetricFor(loadType: LoadType | undefined): TrendMetric {
-  return loadType === 'BODYWEIGHT' ? 'reps' : 'e1rm'
+  return logsWeight(loadType) ? 'e1rm' : 'reps'
 }
 
 /** A session's value for the metric, or null when it has none. */

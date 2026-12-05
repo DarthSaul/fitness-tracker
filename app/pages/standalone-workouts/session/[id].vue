@@ -33,7 +33,7 @@ const {
 const editingSet = ref<StandaloneWorkoutSet | null>(null)
 const editReps = ref<number | null>(null)
 const editWeight = ref<number | null>(null)
-// The open set's exercise is bodyweight: the sheet asks for reps only.
+// The open set's exercise is reps-only (bodyweight or band): the sheet asks for reps only.
 const editingBodyweight = ref(false)
 const completeOpen = ref(false)
 const abandonOpen = ref(false)
@@ -59,7 +59,7 @@ function openLog(set: StandaloneWorkoutSet, exercise: StandaloneWorkoutExercise)
 }
 
 function isBodyweight(exercise: StandaloneWorkoutExercise): boolean {
-  return exercise.exercise.loadType === 'BODYWEIGHT'
+  return !logsWeight(exercise.exercise.loadType)
 }
 
 async function saveLog(): Promise<void> {

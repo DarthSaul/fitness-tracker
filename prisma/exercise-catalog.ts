@@ -11,7 +11,8 @@
  * - `measuredBy` is how a set is counted: REPS, TIME (plank, wall sit) or
  *   DISTANCE (carries).
  * - `loadType` is not stored here: `loadTypeFor` derives it from `equipment`
- *   (BODYWEIGHT when nothing adds a load) and `exerciseDetails` adds it.
+ *   (BAND when a band is the only resistance, BODYWEIGHT when nothing adds a
+ *   load) and `exerciseDetails` adds it.
  *
  * Written by the seed on create and on every re-run, and to an existing
  * database by `scripts/catalog/apply-exercise-details.ts`. A new exercise in
@@ -989,18 +990,21 @@ export const CATALOG_ONLY_EXERCISES: readonly string[] = [
   'Weighted Dips',
 ]
 
-/** Equipment that puts an external load on a set. */
-const LOAD_EQUIPMENT: ReadonlySet<E> = new Set<E>([
-  E.BARBELL, E.EZ_BAR, E.DUMBBELL, E.KETTLEBELL, E.CABLE, E.BAND, E.WEIGHT_PLATE,
+/** Equipment that puts a weight you would record on a set. */
+const WEIGHTED_EQUIPMENT: ReadonlySet<E> = new Set<E>([
+  E.BARBELL, E.EZ_BAR, E.DUMBBELL, E.KETTLEBELL, E.CABLE, E.WEIGHT_PLATE,
 ])
 
 /**
- * BODYWEIGHT when none of the equipment adds a load (a bench, bar or dip
- * station only supports the body), otherwise EXTERNAL. A loaded variant of a
+ * EXTERNAL when any of the equipment adds a weight, so "Cable or Band …"
+ * stays EXTERNAL: it can be done on a stack. Otherwise BAND when a band is
+ * the resistance (a band has no weight to record), else BODYWEIGHT (a bench,
+ * bar or dip station only supports the body). A loaded variant of a
  * bodyweight move is its own "Weighted …" exercise with a WEIGHT_PLATE.
  */
 export function loadTypeFor(equipment: readonly E[]): LoadType {
-  return equipment.some(e => LOAD_EQUIPMENT.has(e)) ? LoadType.EXTERNAL : LoadType.BODYWEIGHT
+  if (equipment.some(e => WEIGHTED_EQUIPMENT.has(e))) return LoadType.EXTERNAL
+  return equipment.includes(E.BAND) ? LoadType.BAND : LoadType.BODYWEIGHT
 }
 
 /** An entry's details plus the load type derived from its equipment. */
