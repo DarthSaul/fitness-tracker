@@ -154,6 +154,7 @@ describe('catalog-only and core exercises', () => {
       'Calf Raises',
       'Hyperextensions',
       'Burpees',
+      'Weighted Dips',
     ])
   })
 
@@ -199,7 +200,8 @@ describe('seed.ts writes exercise details', () => {
 })
 
 describe('load type', () => {
-  // Bodyweight exercises log reps with no weight and trend on reps, not e1RM.
+  // Bodyweight and band-only exercises log reps with no weight and trend on
+  // reps, not e1RM.
   // The load type follows from equipment, so it cannot drift from it.
   test.each([
     [[Equipment.BODYWEIGHT], LoadType.BODYWEIGHT],
@@ -209,6 +211,8 @@ describe('load type', () => {
     [[Equipment.HYPEREXTENSION_BENCH], LoadType.BODYWEIGHT],
     [[Equipment.AB_WHEEL], LoadType.BODYWEIGHT],
     [[Equipment.BODYWEIGHT, Equipment.WEIGHT_PLATE], LoadType.EXTERNAL],
+    [[Equipment.BAND], LoadType.BAND],
+    // A band-or-cable exercise can be done on a weight stack, so it logs weight.
     [[Equipment.CABLE, Equipment.BAND], LoadType.EXTERNAL],
     [[Equipment.DUMBBELL, Equipment.BENCH], LoadType.EXTERNAL],
     [[Equipment.BARBELL], LoadType.EXTERNAL],
@@ -234,8 +238,10 @@ describe('load type', () => {
     ['Weighted Hyperextensions', LoadType.EXTERNAL],
     ['Weighted Crunches', LoadType.EXTERNAL],
     ['Weighted Plank', LoadType.EXTERNAL],
+    ['Weighted Dips', LoadType.EXTERNAL],
     ['Bench Press', LoadType.EXTERNAL],
     ['Cable or Band Pallof Press', LoadType.EXTERNAL],
+    ['Band Pull Aparts', LoadType.BAND],
   ])('%s is %s', (name, expected) => {
     expect(exerciseDetails(name).loadType).toBe(expected)
   })

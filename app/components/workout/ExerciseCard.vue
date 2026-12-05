@@ -69,9 +69,9 @@ function toggleExercise(id: string): void {
   }
 }
 
-/** A bodyweight exercise logs no weight, so its set table drops the lb column. */
+/** A reps-only exercise (bodyweight or band) logs no weight, so its set table drops the lb column. */
 function isBodyweight(ex: ExerciseGroupDetail['exercises'][number]): boolean {
-  return ex.exercise.loadType === 'BODYWEIGHT'
+  return !logsWeight(ex.exercise.loadType)
 }
 
 function isSetCompleted(exerciseSetId: string): boolean {

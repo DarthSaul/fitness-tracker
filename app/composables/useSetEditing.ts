@@ -1,5 +1,6 @@
 import type { AdHocExerciseGroup, CompletedSetRecord, EditingContext } from '~/types/workout'
 import type { ExerciseSetDetail } from '~/types/program'
+import { logsWeight } from '../utils/workout'
 
 type WorkoutSessionApi = ReturnType<typeof useWorkoutSession>
 
@@ -47,7 +48,7 @@ export function useSetEditing(workout: SetEditingSource) {
   })
 
   /**
-   * True when the open set belongs to a bodyweight exercise, so the drawer
+   * True when the open set belongs to a reps-only (bodyweight or band) exercise, so the drawer
    * asks for reps only. A swap's replacement is already overlaid on the day;
    * an ad-hoc set has no catalog exercise and keeps its weight field.
    */
@@ -59,7 +60,7 @@ export function useSetEditing(workout: SetEditingSource) {
         const owns = ctx.type === 'template'
           ? ex.sets.some(s => s.id === ctx.exerciseSetId)
           : ex.id === ctx.programExerciseId
-        if (owns) return ex.exercise?.loadType === 'BODYWEIGHT'
+        if (owns) return !logsWeight(ex.exercise?.loadType)
       }
     }
     return false

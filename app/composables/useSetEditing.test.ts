@@ -246,6 +246,15 @@ describe('useSetEditing', () => {
       editing.handleEdit({ type: 'adhoc', completedSetId: 'a1' })
       expect(editing.isBodyweight.value).toBe(false)
     })
+
+    test('is true for a band-only exercise, which logs reps only', () => {
+      const workout = makeWorkout()
+      const ex = workout.day.value.exerciseGroups[0]!.exercises[0]! as Record<string, unknown>
+      ex.exercise = { id: 'e2', name: 'Band Pull Aparts', loadType: 'BAND' }
+      const editing = setup(workout)
+      editing.handleEdit({ type: 'template', exerciseSetId: 's1' })
+      expect(editing.isBodyweight.value).toBe(true)
+    })
   })
 
   test('flags a template set whose exercise was swapped', () => {

@@ -1,5 +1,5 @@
 /**
- * Static checks on migration 20261205130000_core_strength_circuits and the
+ * Static checks on migration 20261206130000_core_strength_circuits and the
  * models it changes. Route tests mock Prisma, so the raw CHECK and the
  * ON DELETE behaviour are pinned here, in both the SQL and the schema that
  * Prisma diffs against. The constraint cases themselves were exercised on the
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { resolve, dirname } from 'node:path'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const sql = readFileSync(resolve(here, 'migrations/20261205130000_core_strength_circuits/migration.sql'), 'utf-8')
+const sql = readFileSync(resolve(here, 'migrations/20261206130000_core_strength_circuits/migration.sql'), 'utf-8')
 const schema = readFileSync(resolve(here, 'schema.prisma'), 'utf-8')
 
 /** Statements without comments, whitespace collapsed. */
@@ -21,7 +21,7 @@ function model(name: string): string {
   return schema.match(new RegExp(`model ${name} \\{[\\s\\S]*?\\n\\}`))?.[0] ?? ''
 }
 
-describe('20261205130000_core_strength_circuits', () => {
+describe('20261206130000_core_strength_circuits', () => {
   test('is expand-only: it never drops or rewrites a column', () => {
     expect(code).not.toMatch(/DROP COLUMN|DROP TABLE|ALTER COLUMN|(^|;)\s*UPDATE\s/i)
   })
