@@ -137,8 +137,10 @@ Native routes mint tokens via `issueTokenPair` (`server/utils/native-tokens.ts`)
 - **CORS:** Restricted to `NUXT_PUBLIC_APP_URL` origin (never `*`). Native iOS apps don't send `Origin` headers so CORS doesn't apply to them. OPTIONS preflights are handled without auth.
 - **Registration is open:** any Google, Apple, or email account can sign up. There is no allow-list or invite gate — do not reintroduce one.
 - **Rate limiting:** Auth endpoints (`/api/auth/native/*` including `native/email/{signin,signup,resend-confirmation}`, `/api/auth/refresh`, `/api/auth/email/{signup,signin,reset-password,update-password}`) use Upstash sliding window (10 req/min per IP). No-ops when `UPSTASH_REDIS_REST_URL` is absent (dev mode). Every unauthenticated auth route must call `rateLimitByIp(event)` as its first statement — before `readBody` — since open registration makes them internet-facing. Authenticated routes that need throttling (e.g. `GET /api/users/search`, an account-existence oracle) use `rateLimitByKey('<feature>:<userId>', limit, window)` instead — per user, not per IP.
-- **Admin routes** (`server/api/admin/`) call `requireAdmin(event)` first: a
-  signed-in user listed in `NUXT_ADMIN_USER_IDS`, else 403; empty fails closed.
+- **Admin routes** (`server/api/admin/`) call `await requireAdmin(event)` first:
+  a signed-in user listed in `NUXT_ADMIN_USER_IDS` whose `User` row still
+  exists (the auth guard never checks that, and cookies last 30 days), else
+  403; an empty list fails closed.
   They exist for moderation (`docs/social/MODERATION.md`): every removal needs
   the `reportId` it answers and is recorded by `recordModerationRemoval`
   (`server/utils/moderation.ts`). Account removal reuses `deleteUserAccount`

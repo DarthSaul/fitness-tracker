@@ -29,16 +29,22 @@ export function adminUserIds(): Set<string> {
 
 /**
  * Admin routes call this first. The auth middleware has already required a
- * signed-in user; this requires that user to be on the allow-list.
+ * signed-in user; this requires that user to be on the allow-list, and their
+ * account to still exist. The middleware never checks the latter, so without
+ * it a removed admin's 30-day session cookie would keep admin access.
+ *
+ * The list is checked first, so a non-admin costs no database read.
  * @returns the admin's user id
  * @throws {H3Error} 403 for anyone else. Deliberately not 401, which Sentry
  *   drops: a non-admin calling an admin route is worth seeing.
  */
-export function requireAdmin(event: H3Event): string {
+export async function requireAdmin(event: H3Event): Promise<string> {
+  const forbidden = () => createError({ statusCode: 403, statusMessage: 'Forbidden' })
   const userId = event.context.userId as string | undefined
-  if (!userId || !adminUserIds().has(userId)) {
-    throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
-  }
+  if (!userId || !adminUserIds().has(userId)) throw forbidden()
+
+  const admin = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } })
+  if (!admin) throw forbidden()
   return userId
 }
 

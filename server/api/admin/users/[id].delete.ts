@@ -22,7 +22,7 @@ defineRouteMeta({
 const ROUTE = 'DELETE /api/admin/users/:id'
 
 export default defineEventHandler(async (event) => {
-  const adminId = requireAdmin(event)
+  const adminId = await requireAdmin(event)
   const log = event.context.logger ?? logger
 
   const userId = getRouterParam(event, 'id')?.trim()

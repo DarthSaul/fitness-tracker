@@ -33,6 +33,10 @@ describe(ROUTE, () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockRuntimeConfig.mockReturnValue({ adminUserIds: 'admin1' })
+    // requireAdmin confirms the admin's own account still exists. Reset first:
+    // clearAllMocks keeps queued Once values, and a test that throws before
+    // requireAdmin's read would leak this one into the next test.
+    ;(prisma.user.findUnique as ReturnType<typeof vi.fn>).mockReset().mockResolvedValueOnce({ id: 'admin1' })
     mockGetRouterParam.mockReturnValue('target1')
     mockGetQuery.mockReturnValue({ reportId: 'r1' })
     mockReportFindUnique.mockResolvedValue({ id: 'r1', reportedUserId: 'target1', reason: 'HARASSMENT' })

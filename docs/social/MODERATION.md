@@ -177,7 +177,7 @@ Both routes:
 2. In Vercel, set `NUXT_ADMIN_USER_IDS` to it on **Production**. Separate
    several ids with commas. Then redeploy.
 3. If it's unset or empty, nobody is an admin, and every admin route returns
-   `403`. A non-admin's `403` reaches Sentry on purpose.
+   `403`. A listed id whose account no longer exists gets `403` too. A non-admin's `403` reaches Sentry on purpose.
 
 ### Calling the routes
 
@@ -222,10 +222,11 @@ whether a request then fails depends on the route, since most look up the
 account or its data, which are gone. Removal doesn't revoke web sessions;
 whether it should is an open design question.
 
-**Removing an admin:** `requireAdmin` checks only `NUXT_ADMIN_USER_IDS`, so a
-removed admin's cookie keeps passing it while their id is listed. To revoke
-admin access, removed account or not, take the id out of
-`NUXT_ADMIN_USER_IDS` on Vercel and redeploy.
+**Removing an admin:** `requireAdmin` needs the caller's id in
+`NUXT_ADMIN_USER_IDS` *and* their account to still exist, so removing an
+admin's account ends their admin access at once, even while their cookie
+lasts. To revoke admin access without removing the account, take the id out
+of `NUXT_ADMIN_USER_IDS` on Vercel and redeploy.
 
 **Coming back:** nothing stops a removed user signing up again with the same
 Apple, Google or email account. There's no ban list yet. If they come back,

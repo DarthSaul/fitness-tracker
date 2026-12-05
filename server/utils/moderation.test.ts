@@ -30,22 +30,36 @@ describe('adminUserIds', () => {
 })
 
 describe('requireAdmin', () => {
-  beforeEach(() => vi.clearAllMocks())
+  const mockUserFindUnique = prisma.user.findUnique as ReturnType<typeof vi.fn>
 
-  test('returns the caller when they are on the list', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUserFindUnique.mockResolvedValue({ id: 'admin2' })
+  })
+
+  test('returns the caller when they are on the list and their account exists', async () => {
     withAdmins('admin1,admin2')
-    expect(requireAdmin(eventFor('admin2'))).toBe('admin2')
+    await expect(requireAdmin(eventFor('admin2'))).resolves.toBe('admin2')
+    expect(mockUserFindUnique).toHaveBeenCalledWith({ where: { id: 'admin2' }, select: { id: true } })
   })
 
-  test('403 for anyone else', () => {
+  test('403 for a listed admin whose account was removed: a retained cookie is not enough', async () => {
     withAdmins('admin1')
-    expect(() => requireAdmin(eventFor('user1'))).toThrow(expect.objectContaining({ statusCode: 403 }))
+    mockUserFindUnique.mockResolvedValue(null)
+    await expect(requireAdmin(eventFor('admin1'))).rejects.toMatchObject({ statusCode: 403 })
   })
 
-  test('fails closed: 403 for everyone when no admins are configured', () => {
+  test('403 for anyone else, without a database read', async () => {
+    withAdmins('admin1')
+    await expect(requireAdmin(eventFor('user1'))).rejects.toMatchObject({ statusCode: 403 })
+    expect(mockUserFindUnique).not.toHaveBeenCalled()
+  })
+
+  test('fails closed: 403 for everyone when no admins are configured', async () => {
     withAdmins('')
-    expect(() => requireAdmin(eventFor(''))).toThrow(expect.objectContaining({ statusCode: 403 }))
-    expect(() => requireAdmin(eventFor(undefined))).toThrow(expect.objectContaining({ statusCode: 403 }))
+    await expect(requireAdmin(eventFor(''))).rejects.toMatchObject({ statusCode: 403 })
+    await expect(requireAdmin(eventFor(undefined))).rejects.toMatchObject({ statusCode: 403 })
+    expect(mockUserFindUnique).not.toHaveBeenCalled()
   })
 })
 
