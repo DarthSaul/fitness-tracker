@@ -37,6 +37,10 @@ VALUES
    'VERTICAL_PUSH'::"MovementPattern", 'REPS'::"MeasuredBy", 'EXTERNAL'::"LoadType")
 ON CONFLICT DO NOTHING;
 
+-- Chin Up's description told users to add weight, which it can't log. The
+-- catalog's new text, so `catalog:details` has nothing left to change.
+UPDATE "Exercise" SET "description" = 'Hang from a bar with an underhand, shoulder-width grip and pull until your chin clears the bar. Lower to a full hang each rep.' WHERE "name" = 'Chin Up';
+
 -- 2. Re-point the slots, and the swaps recorded against them ----------------
 -- A swap stores the slot's exercise as its original; a swap on a moved slot
 -- would otherwise name an exercise the slot no longer has.

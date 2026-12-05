@@ -68,6 +68,13 @@ describe('20261206130000_weighted_variants', () => {
     expect(code).toMatch(/UPDATE "WorkoutExerciseSwap" sw SET "originalExerciseId" = moved\.new_id FROM moved WHERE sw\."programExerciseId" = moved\.id AND sw\."originalExerciseId" = moved\.old_id/)
   })
 
+  // The catalog dropped Chin Up's "add weight" advice; existing databases need
+  // the same text, or Chin Up keeps telling users to add weight it can't log.
+  test("updates Chin Up's description to the catalog's", () => {
+    const description = exerciseDetails('Chin Up').description!.replace(/'/g, "''")
+    expect(code).toContain(`UPDATE "Exercise" SET "description" = '${description}' WHERE "name" = 'Chin Up';`)
+  })
+
   test('creates the exercises before re-pointing to them', () => {
     expect(code.indexOf('INSERT INTO "Exercise"')).toBeLessThan(code.indexOf('UPDATE "ProgramExercise"'))
   })
