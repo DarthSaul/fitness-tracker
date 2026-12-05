@@ -4,16 +4,19 @@
 //   pnpm db:local:seed-workouts    (after db:local:seed and db:local:seed-social)
 //
 // `me` is halfway through Brick House: weeks 1–2 done, every set logged, next
-// up week 3 day 1. `alice` and `erin` are a few workouts into other programs.
+// up week 3 day 1, and has six saved custom workouts (My Workouts,
+// my-workouts-fixtures.ts). `alice` and `erin` are a few workouts into other
+// programs.
 //
 // Re-runnable: every program run a fixture account holds is deleted first,
-// which cascades to its sessions and sets, and every on-the-go session. That
-// includes workouts you logged by hand on a fixture account. `fresh` is left
-// with no program and no history.
+// which cascades to its sessions and sets, and every on-the-go session and
+// custom workout. That includes workouts you logged or built by hand on a
+// fixture account. `fresh` is left with no program, history or workouts.
 
 import { PrismaClient } from '@prisma/client'
 import { HANDLES, emailFor, type Handle } from './fixture-accounts'
 import { assertLocalTarget } from './local-guard'
+import { MY_WORKOUTS } from './my-workouts-fixtures'
 import { plannedWeight, trainingDates } from './workout-fixtures'
 
 assertLocalTarget(process.env)
@@ -110,6 +113,54 @@ async function seedRun(userId: string, programName: string, completedWorkouts: n
   return `week ${next.weekNumber}, day ${next.day.dayNumber} next`
 }
 
+/** Saves MY_WORKOUTS as `userId`'s custom workouts, as POST /api/standalone-workouts would. */
+async function seedMyWorkouts(userId: string): Promise<number> {
+  const names = [...new Set(MY_WORKOUTS.flatMap((w) => w.groups.flatMap((g) => g.exercises.map((e) => e.name))))]
+  const found = await prisma.exercise.findMany({ where: { name: { in: names }, isCore: false }, select: { id: true, name: true } })
+  const idByName = new Map(found.map((e) => [e.name, e.id]))
+  const missing = names.filter((name) => !idByName.has(name))
+  if (missing.length) throw new Error(`Exercises missing from the catalog: ${missing.join(', ')}. Run pnpm db:local:seed first.`)
+
+  // Created a day apart, oldest first, so "most recently changed" has an order.
+  const now = Date.now()
+  for (const [i, workout] of MY_WORKOUTS.entries()) {
+    const changedAt = new Date(now - (MY_WORKOUTS.length - i) * 86_400_000)
+    await prisma.standaloneWorkout.create({
+      data: {
+        ownerId: userId,
+        origin: 'USER',
+        name: workout.name,
+        description: workout.description ?? null,
+        createdAt: changedAt,
+        updatedAt: changedAt,
+        groups: {
+          create: workout.groups.map((group, g) => ({
+            order: g + 1,
+            type: group.type ?? 'STANDARD',
+            label: group.label ?? null,
+            restSeconds: group.restSeconds ?? null,
+            exercises: {
+              create: group.exercises.map((exercise, e) => ({
+                order: e + 1,
+                exerciseId: idByName.get(exercise.name)!,
+                sets: {
+                  create: exercise.sets.map((set, s) => ({
+                    setNumber: s + 1,
+                    reps: set.reps ?? null,
+                    weight: set.weight ?? null,
+                    effortTarget: set.effortTarget ?? null,
+                  })),
+                },
+              })),
+            },
+          })),
+        },
+      },
+    })
+  }
+  return MY_WORKOUTS.length
+}
+
 async function main(): Promise<void> {
   const users = await prisma.user.findMany({ where: { email: { in: FIXTURE_EMAILS } }, select: { id: true, email: true } })
   if (users.length !== FIXTURE_EMAILS.length) {
@@ -121,12 +172,17 @@ async function main(): Promise<void> {
   await prisma.$transaction([
     prisma.userProgram.deleteMany({ where: { userId: { in: userIds } } }),
     prisma.standaloneWorkoutSession.deleteMany({ where: { userId: { in: userIds } } }),
+    // After the sessions: custom workouts and freestyle drafts, with their
+    // scheduled dates (cascade).
+    prisma.standaloneWorkout.deleteMany({ where: { ownerId: { in: userIds } } }),
   ])
 
   for (const { handle, program, completedWorkouts } of RUNS) {
     const position = await seedRun(idFor(handle), program, completedWorkouts)
     console.log(`  ${handle.padEnd(6)} ${program}: ${completedWorkouts} workouts done, ${position}`)
   }
+  const saved = await seedMyWorkouts(idFor('me'))
+  console.log(`  me     My Workouts: ${saved} saved custom workouts`)
   console.log('Workout history ready.')
 }
 
