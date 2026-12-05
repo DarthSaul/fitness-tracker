@@ -69,6 +69,10 @@ moderator reviews and resolves reports in the database.
    - **One-time setup:** you add the Sentry alert rule; I'll write the steps.
 8. **Resolving is done in SQL for now.** `resolvedAt` and `resolution`
    (free text) are set by hand. A moderation API or UI is a later initiative.
+   *Amendment:* removing a reported post or account now goes through the
+   admin routes (`DELETE /api/admin/posts/:id`, `DELETE /api/admin/users/:id`),
+   which resolve the post's reports themselves; see
+   [MODERATION.md](MODERATION.md) § 3.
 9. **Rate limit:** 20 report requests per hour per user (`rateLimitByKey`),
    repeats included (see the route below).
 

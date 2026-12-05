@@ -137,6 +137,13 @@ Native routes mint tokens via `issueTokenPair` (`server/utils/native-tokens.ts`)
 - **CORS:** Restricted to `NUXT_PUBLIC_APP_URL` origin (never `*`). Native iOS apps don't send `Origin` headers so CORS doesn't apply to them. OPTIONS preflights are handled without auth.
 - **Registration is open:** any Google, Apple, or email account can sign up. There is no allow-list or invite gate — do not reintroduce one.
 - **Rate limiting:** Auth endpoints (`/api/auth/native/*` including `native/email/{signin,signup,resend-confirmation}`, `/api/auth/refresh`, `/api/auth/email/{signup,signin,reset-password,update-password}`) use Upstash sliding window (10 req/min per IP). No-ops when `UPSTASH_REDIS_REST_URL` is absent (dev mode). Every unauthenticated auth route must call `rateLimitByIp(event)` as its first statement — before `readBody` — since open registration makes them internet-facing. Authenticated routes that need throttling (e.g. `GET /api/users/search`, an account-existence oracle) use `rateLimitByKey('<feature>:<userId>', limit, window)` instead — per user, not per IP.
+- **Admin routes** (`server/api/admin/`) call `requireAdmin(event)` first: a
+  signed-in user listed in `NUXT_ADMIN_USER_IDS`, else 403; empty fails closed.
+  They exist for moderation (`docs/social/MODERATION.md`): every removal needs
+  the `reportId` it answers and is recorded by `recordModerationRemoval`
+  (`server/utils/moderation.ts`). Account removal reuses `deleteUserAccount`
+  (`server/utils/account-deletion.ts`), the same path as `DELETE /api/auth/me`;
+  never delete a `User` in SQL or by a second hand-rolled path.
 - **Error responses:** All routes return generic error messages — no stack traces or Prisma error details exposed.
 - **Input validation:** Manual inline validation on all routes (same pattern as existing API); Zod is not used.
 
@@ -156,6 +163,7 @@ NUXT_PUBLIC_APP_URL=         # Web frontend origin for CORS
 UPSTASH_REDIS_REST_URL=      # Optional — enables rate limiting
 UPSTASH_REDIS_REST_TOKEN=    # Optional — enables rate limiting
 NUXT_TERMS_ENFORCED=         # "true" → 403 terms_not_accepted on posts, photos, bios (off: gated in-app)
+NUXT_ADMIN_USER_IDS=         # Comma-separated moderator user ids for /api/admin/* (empty → 403 for all)
 ```
 
 ## Conventions
@@ -461,9 +469,10 @@ contracts under `docs/`.
 - [ ] `GET /api/feedback` returns every user's feedback, unpaginated. Restrict
       it to the caller's own unless they're an admin, and add a server-side cap
       plus pagination (flagged by CodeRabbit on PR #93).
-- [ ] Admin route to remove another user's account. Today a moderator can only
-      act in SQL, which skips the Auth and Storage cleanup that
-      `DELETE /api/auth/me` does.
+- [ ] Ban list for removed accounts. `DELETE /api/admin/users/:id` ejects a
+      user, but they can sign up again with the same Apple, Google or email
+      identity (`docs/social/MODERATION.md` § 3). Needs a decision on what to
+      key the ban on (provider subject, verified email) before building.
 - [ ] Scheduled cleanup of unattached post photos. Today they're swept only
       when the same user uploads again.
 - [ ] Confirm `sharp` runs on Vercel, from the first real

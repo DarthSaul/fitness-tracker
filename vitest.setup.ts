@@ -14,6 +14,8 @@ import { postPhotoPath, POST_PHOTOS_BUCKET } from './server/utils/post-photo-sto
 import { parseReactionEmoji, REACTION_CAP } from './server/utils/reactions'
 import { postSelect, toPostPayloads, parsePageQuery, pageWhere, newestFirst, parsePostBody, parsePostContent } from './server/utils/posts'
 import { parseReportInput } from './server/utils/reports'
+import { requireAdmin, parseModerationQuery, recordModerationRemoval } from './server/utils/moderation'
+import { deleteUserAccount } from './server/utils/account-deletion'
 import { parseApnsDeviceToken } from './server/utils/device-tokens'
 import { parseUsername, normalizeUsername, usernameProblem } from './server/utils/usernames'
 import { meSelect, toMePayload, parseBio, parseWeeklyWorkoutGoal, parseWeekStartDay, WEEK_START_DAYS } from './server/utils/profile'
@@ -117,7 +119,7 @@ vi.stubGlobal('prisma', {
   post: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
   follow: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), updateManyAndReturn: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
   userBlock: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
-  report: { findFirst: vi.fn(), create: vi.fn() },
+  report: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
   notification: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), createMany: vi.fn(), createManyAndReturn: vi.fn(), upsert: vi.fn(), update: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
   notificationPreference: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn() },
   feedback: { create: vi.fn(), findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
@@ -170,6 +172,15 @@ vi.stubGlobal('requireVisiblePost', vi.fn())
 vi.stubGlobal('parseApnsDeviceToken', parseApnsDeviceToken)
 // Reports: the real input parser (it has its own unit tests).
 vi.stubGlobal('parseReportInput', parseReportInput)
+// Moderation: the real guard, query parser and audit record (each has its own
+// unit tests). Admin routes set useRuntimeConfig's adminUserIds per test.
+vi.stubGlobal('requireAdmin', requireAdmin)
+vi.stubGlobal('parseModerationQuery', parseModerationQuery)
+vi.stubGlobal('recordModerationRemoval', recordModerationRemoval)
+// Account deletion: the real cleanup, run against the prisma and supabase
+// mocks, so DELETE /api/auth/me and DELETE /api/admin/users/:id are tested
+// against the same Auth → Storage → row order.
+vi.stubGlobal('deleteUserAccount', deleteUserAccount)
 // Usernames and profile: the real pure helpers (each has its own unit tests).
 vi.stubGlobal('parseUsername', parseUsername)
 vi.stubGlobal('normalizeUsername', normalizeUsername)

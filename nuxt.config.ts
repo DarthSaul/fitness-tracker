@@ -102,6 +102,9 @@ export default defineNuxtConfig({
     // Bearer secret pg_cron sends to POST /api/internal/notifications/sweep.
     // Must match the Supabase Vault secret `notifications_cron_secret`.
     notificationsCronSecret: '',
+    // Comma-separated user ids allowed to call /api/admin/* (moderation:
+    // docs/social/MODERATION.md). Empty means nobody: the routes fail closed.
+    adminUserIds: '',
     public: {
       // Surfaced on the Settings screen; single source of truth is package.json.
       appVersion: version,
