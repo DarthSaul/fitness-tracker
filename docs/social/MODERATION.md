@@ -139,7 +139,7 @@ only the API cleans up.
 
 | To remove | Call | What it does |
 |---|---|---|
-| One post | `DELETE /api/admin/posts/<post id>?reportId=<report id>` | Deletes the post, its reactions, photo rows, photo files and notifications. Resolves **every** open report of that post. Leaves the author's account alone. |
+| One post | `DELETE /api/admin/posts/<post id>?reportId=<report id>` | Deletes the post, its reactions, photo rows and notifications, and resolves **every** open report of that post, in one transaction. Then removes the photo files, best-effort (see below). Leaves the author's account alone. |
 | A whole account | `DELETE /api/admin/users/<user id>?reportId=<report id>` | Runs the same cleanup as the user's own `DELETE /api/auth/me`: the Supabase Auth user, feedback screenshots and post photos in Storage, then the `User` row. The row's cascade takes their posts, reactions, follows, blocks, device and refresh tokens, notifications and every report made by or about them. |
 
 Both routes:
@@ -150,13 +150,16 @@ Both routes:
   reporter deleted their account), report the post or user yourself from the
   app and use that report's id.
 - take an optional **`note`** (up to 500 characters, URL-encoded). For a post,
-  it becomes the reports' `resolution`, as `Removed post: <note>`.
+  it becomes the reports' `resolution`, as `Removed post: <note>`. The note is
+  copied into the log and Sentry records below, so **write why, not what**: a
+  category such as "spam" or "harassment in replies", never the reported text
+  or anything quoted from it.
 - **log the removal** as a `moderation.removal` line in the Vercel logs, and as
   a `moderation.removal` event in Sentry (level `info`). All the Sentry events
   group into one issue, which works as a ledger. Each record has the action,
   your user id, the removed user and post, the report id and reason,
-  `closedReportIds` (every open report it closed) and your note. It never
-  includes the reported content. **An account removal deletes the open reports
+  `closedReportIds` (every open report it closed) and your note. The route
+  never adds the reported content; only your note can carry text. **An account removal deletes the open reports
   about that account, and those it filed. This record is the only trace of
   them;** a report the removed user filed against someone else is gone, so
   review those before removing the account.
@@ -190,12 +193,26 @@ await fetch('/api/admin/users/<user id>?reportId=<report id>&note=' + encodeURIC
 The session cookie authenticates the request. A native access token as
 `Authorization: Bearer …` works too.
 
-**If an account removal returns `500`,** retry it. Nothing is deleted until the
-Supabase Auth user is gone, and a retry finishes a partial removal.
+**If a post removal leaves photo files behind:** the request returns `200` once
+the database transaction commits, even if removing the files from Storage then
+fails. The failure is logged as a `post_photos.orphaned` line in the Vercel
+logs, with the object paths in `paths`. Delete those objects from the private
+`post-photos` bucket in the Supabase dashboard (Storage → `post-photos`).
+
+**If an account removal returns `500`,** retry it. It works in order: the
+Supabase Auth user, then feedback screenshots and post photos in Storage, then
+the `User` row. A failure at the first step leaves everything in place. A later
+failure can leave the Auth user, screenshots or photos already deleted while
+the account row remains. A retry picks up from there and finishes the removal.
+Storage removals are best-effort, too: check for `post_photos.orphaned` or
+"Feedback screenshot removal failed" lines and clean up as above.
 
 **What an ejected user sees:** their refresh tokens are deleted, so the iOS app
 signs them out within 15 minutes, when the access token expires. A web session
-stops working at once, because the user no longer exists. Nothing stops them
+cookie stays valid until it expires, up to 30 days, because the auth guard
+doesn't check that the user still exists. Their requests then fail, since the
+account and its data are gone. Removal doesn't revoke web sessions; whether it
+should is an open design question. Nothing stops them
 signing up again with the same Apple, Google or email account. There's no ban
 list yet. If they come back, remove the new account the same way.
 
