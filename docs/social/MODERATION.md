@@ -1,8 +1,9 @@
 # Moderation runbook
 
 How reports reach a moderator and how to act on them. Background: [SPEC-reports.md](SPEC-reports.md).
-There is no moderation UI yet; everything here happens in Sentry and the
-Supabase SQL editor.
+There is no moderation UI yet. Alerts arrive through Sentry, you review in the
+Supabase SQL editor, and you remove posts and accounts through two admin-only
+API routes (§ 3).
 
 **Why it matters:** App Store Guideline 1.2 expects objectionable content to be
 acted on promptly, within 24 hours. A report nobody sees doesn't meet that.
@@ -13,7 +14,7 @@ Guideline 1.2 also expects users to agree, before they can post, to terms that
 have no tolerance for objectionable content or abusive users. The terms are the
 public page [`/terms`](../../app/pages/terms.vue). They promise what this
 runbook delivers: reports reviewed within 24 hours, violating content removed,
-and the account that posted it removable.
+and the account that posted it removable (§ 3).
 
 **The version.** `TERMS_VERSION` in `shared/utils/terms.ts` is an ISO date
 (`2026-12-03`), and it is the only place the version is defined. The page shows
@@ -132,22 +133,112 @@ from "Report" where "reportedUserId" = '<user id>' order by "createdAt" desc;
 
 ## 3. Act
 
-- **Remove a post.** Deleting a post by SQL deletes its row, its reactions and
-  its photo rows. It does **not** delete the photo files in Storage; only the
-  API route does that. So:
-  1. Note the photo paths:
-     `select "storagePath" from "PostPhoto" where "postId" = '<post id>';`
-  2. Run `delete from "Post" where id = '<post id>';`. Reports of the post
-     keep their snapshot, and their `postId` becomes null.
-  3. Delete those files from the private `post-photos` bucket in the Supabase
-     dashboard (Storage → `post-photos`).
-- **Remove an account.** Don't delete a `User` row by SQL. That skips deleting
-  the Supabase Auth user and their Storage files, which
-  `DELETE /api/auth/me` handles. There's no admin route for removing someone
-  else's account yet. If you need one, it's a small follow-up.
-- **Nothing to do.** Just resolve the report (below).
+Removals go through two admin-only API routes. Don't remove posts or accounts
+in SQL: a SQL delete skips the Storage files and the Supabase Auth user, which
+only the API cleans up.
+
+| To remove | Call | What it does |
+|---|---|---|
+| One post | `DELETE /api/admin/posts/<post id>?reportId=<report id>` | Deletes the post, its reactions, photo rows and notifications, and resolves **every** open report of that post, in one transaction. Then removes the photo files, best-effort (see below). Leaves the author's account alone. |
+| A whole account | `DELETE /api/admin/users/<user id>?reportId=<report id>` | Runs the same cleanup as the user's own `DELETE /api/auth/me`: the Supabase Auth user, feedback screenshots and post photos in Storage, then the `User` row. The row's cascade takes their posts, reactions, follows, blocks, device and refresh tokens, notifications and every report made by or about them. |
+
+Both routes:
+
+- **need `reportId`**, the report the removal answers. For a post, it must be a
+  report of that post. For an account, it must be about that user; a report of
+  one of their posts also counts. If the only report has gone (for example, the
+  reporter deleted their account), report the post or user yourself from the
+  app and use that report's id.
+- take an optional **`note`** (up to 500 characters, URL-encoded). For a post,
+  it becomes the reports' `resolution`, as `Removed post: <note>`. The note is
+  copied into the log and Sentry records below, so **write why, not what**: a
+  category such as "spam" or "harassment in replies", never the reported text
+  or anything quoted from it.
+- **log the removal** as a `moderation.removal` line in the Vercel logs, and as
+  a `moderation.removal` event in Sentry (level `info`). All the Sentry events
+  group into one issue, which works as a ledger. Each record has the action,
+  your user id, the removed user and post, the report id and reason,
+  `closedReportIds` (every open report it closed) and your note. The route
+  never adds the reported content; only your note can carry text. **An account
+  removal deletes the open reports about that account, and those it filed.
+  This record is the only trace of them;** a report the removed user filed
+  against someone else is gone, so review those before removing the account.
+  The list is taken just before the deletion starts, so a report filed in the
+  moments between can be deleted with the account without being listed.
+- return what they did, e.g.
+  `{ "removed": "post", "postId", "authorId", "reportId", "closedReportIds" }`.
+- answer `403` unless you're an admin (below), `404` if the report, post or
+  user is gone, and `400` if the report is about something else.
+
+### Admin access (one-time setup)
+
+1. Find your user id:
+   `select id from "User" where email = '<your sign-in email>';`
+2. In Vercel, set `NUXT_ADMIN_USER_IDS` to it on **Production**. Separate
+   several ids with commas. Then redeploy.
+3. If it's unset or empty, nobody is an admin, and every admin route returns
+   `403`. A listed id whose account no longer exists gets `403` too. A non-admin's `403` reaches Sentry on purpose.
+
+### Calling the routes
+
+Sign in to the web app as an admin, open the browser's developer console on
+that tab, and run:
+
+```js
+// Remove one post
+await fetch('/api/admin/posts/<post id>?reportId=<report id>&note=' + encodeURIComponent('spam'), { method: 'DELETE' }).then(r => r.json())
+
+// Remove an account
+await fetch('/api/admin/users/<user id>?reportId=<report id>&note=' + encodeURIComponent('harassment'), { method: 'DELETE' }).then(r => r.json())
+```
+
+The session cookie authenticates the request. A native access token as
+`Authorization: Bearer …` works too.
+
+**If a post removal leaves photo files behind:** the request returns `200` once
+the database transaction commits, even if removing the files from Storage then
+fails. The failure is logged as a `post_photos.orphaned` line in the Vercel
+logs, with the object paths in `paths`. Delete those objects from the private
+`post-photos` bucket in the Supabase dashboard (Storage → `post-photos`).
+
+**If an account removal returns `500`,** retry it. It works in order: the
+Supabase Auth user, then feedback screenshots and post photos in Storage, then
+the `User` row. A failure at the first step leaves everything in place. A later
+failure can leave the Auth user, screenshots or photos already deleted while
+the account row remains. A retry picks up from there and finishes the removal.
+Storage removals are best-effort, too, and each bucket logs its own failure:
+
+- **Post photos:** a `post_photos.orphaned` line, with the paths in `paths`.
+  Delete them from the `post-photos` bucket, as above.
+- **Feedback screenshots:** a "Feedback screenshot removal failed" line, with
+  the paths in `screenshotPaths`. Delete them from the `feedback-screenshots`
+  bucket (Storage → `feedback-screenshots`).
+
+**What an ejected user sees:** their refresh tokens are deleted, so the iOS app
+signs them out within 15 minutes, when the access token expires. A web session
+cookie stays valid until it expires, up to 30 days, because the auth guard
+doesn't check that the user still exists. The cookie keeps passing the guard;
+whether a request then fails depends on the route, since most look up the
+account or its data, which are gone. Removal doesn't revoke web sessions;
+whether it should is an open design question.
+
+**Removing an admin:** `requireAdmin` needs the caller's id in
+`NUXT_ADMIN_USER_IDS` *and* their account to still exist, so removing an
+admin's account ends their admin access at once, even while their cookie
+lasts. To revoke admin access without removing the account, take the id out
+of `NUXT_ADMIN_USER_IDS` on Vercel and redeploy.
+
+**Coming back:** nothing stops a removed user signing up again with the same
+Apple, Google or email account. There's no ban list yet. If they come back,
+remove the new account the same way.
+
+**Nothing to do?** Resolve the report in SQL (below).
 
 ## 4. Resolve
+
+A post removal resolves its reports itself. An account removal deletes them.
+Resolve by hand only when you take no action, or when the action was taken
+outside these routes:
 
 ```sql
 update "Report"
@@ -158,5 +249,29 @@ where id = '<report id>';
 Then resolve the matching Sentry issue, so open issues mirror open reports.
 
 **Retention:** a report is deleted automatically when the reporter's account
-or the reported user's account is deleted. Deleting only the post keeps the
-report and its snapshot.
+or the reported user's account is deleted, including by
+`DELETE /api/admin/users/:id`. The `moderation.removal` record is kept.
+Deleting only the post keeps the report and its snapshot.
+
+## 5. App Review notes
+
+App Review often asks how reports are handled (Guideline 1.2). Paste this into
+**App Store Connect → the version → App Review Information → Notes**, and keep
+it in step with this runbook:
+
+> **User-generated content (Guideline 1.2).** Users must accept our Terms of
+> Use (https://drdumbbell.app/terms) before posting; the terms have no
+> tolerance for objectionable content or abusive users. The menu on any
+> other user's post or profile offers "Report post…" / "Report <name>…" and
+> "Block <name>". Blocking hides that user's content from the blocker
+> immediately.
+> Every report alerts our moderator by email, and reports are reviewed within
+> 24 hours. A moderator removes the offending post, or removes the offending
+> user's account entirely (their posts, photos, sign-in and all other data),
+> through admin-only server endpoints; each removal is logged against the
+> report it resolves. Our moderation process is documented in
+> docs/social/MODERATION.md in our server repository.
+
+The menu labels come from `PostCardView.swift` and `ProfileView.swift` in the
+iOS app. Check them against the shipping build before pasting.
+

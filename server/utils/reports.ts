@@ -2,7 +2,7 @@ import type { ReportReason } from '@prisma/client'
 
 /**
  * Reports of posts and users, kept for moderation (docs/social/SPEC-reports.md).
- * Moderators resolve them in SQL (docs/social/MODERATION.md).
+ * Moderators review them in SQL and act through /api/admin/* (docs/social/MODERATION.md).
  */
 
 /** The fixed reasons, in the order the app lists them. */
