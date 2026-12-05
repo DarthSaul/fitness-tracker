@@ -236,6 +236,8 @@ describe('load type', () => {
     ['Weighted Crunches', LoadType.EXTERNAL],
     ['Weighted Plank', LoadType.EXTERNAL],
     ['Weighted Dips', LoadType.EXTERNAL],
+    ['Weighted Pull Up', LoadType.EXTERNAL],
+    ['Weighted Chin Up', LoadType.EXTERNAL],
     ['Bench Press', LoadType.EXTERNAL],
     ['Cable or Band Pallof Press', LoadType.EXTERNAL],
   ])('%s is %s', (name, expected) => {
@@ -252,5 +254,53 @@ describe('load type', () => {
   test('exerciseDetails carries the derived load type alongside the entry', () => {
     expect(exerciseDetails('Pushups')).toEqual({ ...EXERCISE_DETAILS['Pushups'], loadType: LoadType.BODYWEIGHT })
     expect(exerciseDetails('Not An Exercise')).toEqual({})
+  })
+})
+
+/**
+ * Each `ex(...)` call in the seed: its exercise name and its source text up to
+ * the matching paren, so its set notes can be read.
+ */
+function seedExerciseSlots(): { name: string, body: string }[] {
+  const slots: { name: string, body: string }[] = []
+  for (const m of seedSource.matchAll(/\bex\(\s*(['"`])((?:(?!\1).)+)\1/gs)) {
+    let depth = 0
+    let end = m.index!
+    for (; end < seedSource.length; end++) {
+      if (seedSource[end] === '(') depth++
+      else if (seedSource[end] === ')' && --depth === 0) break
+    }
+    slots.push({ name: m[2]!.trim().replace(/\s+/g, ' '), body: seedSource.slice(m.index!, end + 1) })
+  }
+  return slots
+}
+
+/** A set note that prescribes added weight: "Weighted if able", "add weight if possible", … */
+const PRESCRIBES_WEIGHT = /\bs[e]?\(\s*\d+\s*,[^)]*'[^']*\b(weighted|add weight)\b[^']*'/i
+
+describe('program slots that prescribe weight', () => {
+  // A set note like "Weighted if able" on a bodyweight exercise asks for a
+  // weight the app hides, so the user can't log it. Such a slot points at the
+  // "Weighted …" exercise instead.
+  const weighted = seedExerciseSlots().filter(slot => PRESCRIBES_WEIGHT.test(slot.body))
+
+  test('the seed parse finds them', () => {
+    expect(weighted.length).toBeGreaterThanOrEqual(41)
+  })
+
+  test.each(weighted.map(slot => [slot.name]))('%s logs a weight', (name) => {
+    expect(exerciseDetails(name).loadType).toBe(LoadType.EXTERNAL)
+  })
+
+  test('the chin-up, pull-up and dip slots that say so use the weighted exercises', () => {
+    expect(weighted.filter(s => s.name === 'Weighted Chin Up')).toHaveLength(26)
+    expect(weighted.filter(s => s.name === 'Weighted Pull Up')).toHaveLength(12)
+    expect(weighted.filter(s => s.name === 'Weighted Dips')).toHaveLength(3)
+  })
+
+  // "AMRAP, bodyweight only" mentions neither, so that slot stays bodyweight.
+  test('a slot that says bodyweight only stays bodyweight', () => {
+    const slot = seedExerciseSlots().find(s => /bodyweight only/i.test(s.body))
+    expect(slot?.name).toBe('Chin Up')
   })
 })
