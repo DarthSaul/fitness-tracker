@@ -154,6 +154,7 @@ describe('catalog-only and core exercises', () => {
       'Calf Raises',
       'Hyperextensions',
       'Burpees',
+      'Weighted Dips',
     ])
   })
 
@@ -234,6 +235,7 @@ describe('load type', () => {
     ['Weighted Hyperextensions', LoadType.EXTERNAL],
     ['Weighted Crunches', LoadType.EXTERNAL],
     ['Weighted Plank', LoadType.EXTERNAL],
+    ['Weighted Dips', LoadType.EXTERNAL],
     ['Bench Press', LoadType.EXTERNAL],
     ['Cable or Band Pallof Press', LoadType.EXTERNAL],
   ])('%s is %s', (name, expected) => {
