@@ -15,7 +15,8 @@ const mockReportFindUnique = prisma.report.findUnique as ReturnType<typeof vi.fn
 const mockReportFindMany = prisma.report.findMany as ReturnType<typeof vi.fn>
 const mockReportUpdateMany = prisma.report.updateMany as ReturnType<typeof vi.fn>
 const mockPostFindUnique = prisma.post.findUnique as ReturnType<typeof vi.fn>
-const mockPostDeleteMany = prisma.post.deleteMany as ReturnType<typeof vi.fn>
+const mockPostDelete = prisma.post.delete as ReturnType<typeof vi.fn>
+const mockQueryRaw = prisma.$queryRaw as ReturnType<typeof vi.fn>
 const mockUserDelete = prisma.user.delete as ReturnType<typeof vi.fn>
 const mockRemovePostPhotoObjects = removePostPhotoObjects as ReturnType<typeof vi.fn>
 const mockCapture = Sentry.captureMessage as ReturnType<typeof vi.fn>
@@ -36,7 +37,8 @@ describe(ROUTE, () => {
     mockPostFindUnique.mockResolvedValue({ authorId: 'author1', photos: [{ storagePath: 'author1/a.jpg' }] })
     mockReportFindMany.mockResolvedValue([{ id: 'r1' }, { id: 'r3' }])
     mockReportUpdateMany.mockResolvedValue({ count: 2 })
-    mockPostDeleteMany.mockResolvedValue({ count: 1 })
+    mockQueryRaw.mockResolvedValue([{ id: 'p1' }])
+    mockPostDelete.mockResolvedValue({ id: 'p1' })
     mockTransaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma))
   })
 
@@ -44,9 +46,9 @@ describe(ROUTE, () => {
     const result = await run()
 
     expect(result).toEqual({ removed: 'post', postId: 'p1', authorId: 'author1', reportId: 'r1', closedReportIds: ['r1', 'r3'] })
-    expect(mockPostDeleteMany).toHaveBeenCalledWith({ where: { id: 'p1' } })
+    expect(mockPostDelete).toHaveBeenCalledWith({ where: { id: 'p1' } })
     expect(mockRemovePostPhotoObjects).toHaveBeenCalledWith(['author1/a.jpg'], expect.anything(), ROUTE)
-    expect(mockPostDeleteMany.mock.invocationCallOrder[0]!).toBeLessThan(mockRemovePostPhotoObjects.mock.invocationCallOrder[0]!)
+    expect(mockPostDelete.mock.invocationCallOrder[0]!).toBeLessThan(mockRemovePostPhotoObjects.mock.invocationCallOrder[0]!)
   })
 
   test("leaves the author's account alone", async () => {
@@ -69,8 +71,17 @@ describe(ROUTE, () => {
       data: { resolvedAt: expect.any(Date), resolution: 'Removed post: nudity' },
     })
     // Resolved before the delete nulls their postId.
-    expect(mockReportUpdateMany.mock.invocationCallOrder[0]!).toBeLessThan(mockPostDeleteMany.mock.invocationCallOrder[0]!)
+    expect(mockReportUpdateMany.mock.invocationCallOrder[0]!).toBeLessThan(mockPostDelete.mock.invocationCallOrder[0]!)
     expect(mockTransaction).toHaveBeenCalledTimes(1)
+  })
+
+  test('locks the post FOR UPDATE before reading its open reports, so a report filed meanwhile waits', async () => {
+    await run()
+
+    const [strings, ...values] = mockQueryRaw.mock.calls[0]!
+    expect((strings as string[]).join('?')).toMatch(/FROM "Post"[\s\S]*FOR UPDATE/)
+    expect(values).toEqual(['p1'])
+    expect(mockQueryRaw.mock.invocationCallOrder[0]!).toBeLessThan(mockReportFindMany.mock.invocationCallOrder[0]!)
   })
 
   test('the resolution without a note', async () => {
@@ -100,7 +111,7 @@ describe(ROUTE, () => {
   test('403 for a non-admin, before reading anything', async () => {
     await expect(run(makeEvent('user9'))).rejects.toMatchObject({ statusCode: 403 })
     expect(mockReportFindUnique).not.toHaveBeenCalled()
-    expect(mockPostDeleteMany).not.toHaveBeenCalled()
+    expect(mockPostDelete).not.toHaveBeenCalled()
   })
 
   test('400 without a post id', async () => {
@@ -116,13 +127,13 @@ describe(ROUTE, () => {
   test('404 for an unknown report', async () => {
     mockReportFindUnique.mockResolvedValue(null)
     await expect(run()).rejects.toMatchObject({ statusCode: 404, statusMessage: 'Report not found' })
-    expect(mockPostDeleteMany).not.toHaveBeenCalled()
+    expect(mockPostDelete).not.toHaveBeenCalled()
   })
 
   test('404 when the post is already gone', async () => {
     mockPostFindUnique.mockResolvedValue(null)
     await expect(run()).rejects.toMatchObject({ statusCode: 404, statusMessage: 'Post not found' })
-    expect(mockPostDeleteMany).not.toHaveBeenCalled()
+    expect(mockPostDelete).not.toHaveBeenCalled()
   })
 
   test.each([
@@ -131,13 +142,15 @@ describe(ROUTE, () => {
   ])('400 for %s', async (_label, report) => {
     mockReportFindUnique.mockResolvedValue(report)
     await expect(run()).rejects.toMatchObject({ statusCode: 400 })
-    expect(mockPostDeleteMany).not.toHaveBeenCalled()
+    expect(mockPostDelete).not.toHaveBeenCalled()
   })
 
-  test('404, nothing resolved and no files removed, when the post vanishes mid-request', async () => {
-    mockPostDeleteMany.mockResolvedValue({ count: 0 })
+  test('404, nothing resolved and no files removed, when the post vanishes before the lock', async () => {
+    mockQueryRaw.mockResolvedValue([])
 
     await expect(run()).rejects.toMatchObject({ statusCode: 404, statusMessage: 'Post not found' })
+    expect(mockReportUpdateMany).not.toHaveBeenCalled()
+    expect(mockPostDelete).not.toHaveBeenCalled()
     expect(mockRemovePostPhotoObjects).not.toHaveBeenCalled()
     expect(mockCapture).not.toHaveBeenCalled()
   })

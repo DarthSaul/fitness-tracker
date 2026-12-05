@@ -50,11 +50,18 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, statusMessage: 'Report is not about this post' })
     }
 
-    // Resolve first: deleting the post nulls each report's postId, after which
-    // they can no longer be found by post. One transaction, so a post that
-    // vanishes meanwhile (count 0) leaves its reports untouched.
+    // Lock the post, then resolve its reports, then delete it, in one
+    // transaction. FOR UPDATE conflicts with the KEY SHARE lock that inserting
+    // a report takes on its post, so a report filed meanwhile waits for the
+    // commit (then fails: its post is gone) instead of slipping in between the
+    // read and the delete, where the delete would null its postId and leave it
+    // open and unrecorded. Resolve before deleting for the same reason.
     const resolution = note ? `Removed post: ${note}` : 'Removed post'
     const closedReportIds = await prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "Post" WHERE "id" = ${postId} FOR UPDATE`
+      if (locked.length === 0) throw postNotFound()
+
       const open = await tx.report.findMany({
         where: { postId, resolvedAt: null },
         select: { id: true },
@@ -65,8 +72,7 @@ export default defineEventHandler(async (event) => {
         where: { id: { in: ids }, resolvedAt: null },
         data: { resolvedAt: new Date(), resolution },
       })
-      const { count } = await tx.post.deleteMany({ where: { id: postId } })
-      if (count === 0) throw postNotFound()
+      await tx.post.delete({ where: { id: postId } })
       return ids
     })
 

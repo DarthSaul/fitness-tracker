@@ -62,11 +62,11 @@ describe(ROUTE, () => {
     expect(mockClearUserSession).not.toHaveBeenCalled()
   })
 
-  test('lists the open reports about the user before they cascade away', async () => {
+  test('lists the open reports about the user, and those they filed, before they cascade away', async () => {
     await run()
 
     expect(mockReportFindMany).toHaveBeenCalledWith({
-      where: { reportedUserId: 'target1', resolvedAt: null },
+      where: { resolvedAt: null, OR: [{ reportedUserId: 'target1' }, { reporterId: 'target1' }] },
       select: { id: true },
       orderBy: { createdAt: 'asc' },
     })

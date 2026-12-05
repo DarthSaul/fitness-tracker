@@ -76,8 +76,8 @@ export interface ModerationRemoval {
   reportReason: ReportReason
   /**
    * Every open report this removal closed: for a post, the ones now resolved;
-   * for an account, the ones deleted with it (reports cascade from the user,
-   * so this line is the only place they are still listed).
+   * for an account, the ones about it or filed by it, deleted with it (reports
+   * cascade from both users, so this is the only place they are still listed).
    */
   closedReportIds: string[]
   note: string | null

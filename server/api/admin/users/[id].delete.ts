@@ -46,10 +46,11 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, statusMessage: 'Report is not about this user' })
     }
 
-    // Reports about the user cascade with the account, so list the open ones
-    // now: the audit record is the only place they will still be named.
+    // Reports about the user, and reports they filed, cascade with the
+    // account, so list the open ones now: the audit record is the only place
+    // they will still be named.
     const open = await prisma.report.findMany({
-      where: { reportedUserId: userId, resolvedAt: null },
+      where: { resolvedAt: null, OR: [{ reportedUserId: userId }, { reporterId: userId }] },
       select: { id: true },
       orderBy: { createdAt: 'asc' },
     })

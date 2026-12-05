@@ -156,8 +156,10 @@ Both routes:
   group into one issue, which works as a ledger. Each record has the action,
   your user id, the removed user and post, the report id and reason,
   `closedReportIds` (every open report it closed) and your note. It never
-  includes the reported content. **An account removal deletes the reports
-  about that account, so this record is the only trace of them.**
+  includes the reported content. **An account removal deletes the open reports
+  about that account, and those it filed. This record is the only trace of
+  them;** a report the removed user filed against someone else is gone, so
+  review those before removing the account.
 - return what they did, e.g.
   `{ "removed": "post", "postId", "authorId", "reportId", "closedReportIds" }`.
 - answer `403` unless you're an admin (below), `404` if the report, post or
