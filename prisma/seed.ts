@@ -381,7 +381,7 @@ const brickHouseWeeks: WeekInput[] = [
 					ss(
 						[
 							ex(
-								'Chin Up',
+								'Weighted Chin Up',
 								s(3, 'Weighted if able'),
 								s(3),
 								s(3),
@@ -592,7 +592,7 @@ const brickHouseWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'Pull Up',
+							'Weighted Pull Up',
 							s(3, 'Weighted if able'),
 							s(3),
 							s(3),
@@ -1098,7 +1098,7 @@ const armFarmWeeks: WeekInput[] = [
 					ss(
 						[
 							ex(
-								'Chin Up',
+								'Weighted Chin Up',
 								s(3, 'Weighted, slow/strict'),
 								s(3),
 								s(3),
@@ -1398,7 +1398,7 @@ const armFarmWeeks: WeekInput[] = [
 					ss(
 						[
 							ex(
-								'Pull Up',
+								'Weighted Pull Up',
 								s(3, 'Weighted if possible'),
 								s(3),
 								s(3),
@@ -1554,7 +1554,7 @@ const armFarmWeeks: WeekInput[] = [
 					// 2. Weighted Chin Up
 					solo(
 						ex(
-							'Chin Up',
+							'Weighted Chin Up',
 							s(3, 'Weighted if possible'),
 							s(3),
 							s(3),
@@ -1695,7 +1695,7 @@ const armFarmWeeks: WeekInput[] = [
 						[
 							ex('DB Pullover', ...r(5, 3)),
 							ex(
-								'Chin Up',
+								'Weighted Chin Up',
 								s(3, 'Weighted if possible'),
 								s(3),
 								s(3),
@@ -1975,7 +1975,7 @@ const armFarmWeeks: WeekInput[] = [
 					ss(
 						[
 							ex(
-								'Pull Up',
+								'Weighted Pull Up',
 								s(3, 'Weighted if possible'),
 								s(3),
 								s(3),
@@ -2242,7 +2242,7 @@ const armFarm2Weeks: WeekInput[] = [
 					ss(
 						[
 							ex(
-								'Chin Up',
+								'Weighted Chin Up',
 								s(3, 'Weighted, slow/strict'),
 								s(3),
 								s(3),
@@ -2436,7 +2436,7 @@ const armFarm2Weeks: WeekInput[] = [
 					ss(
 						[
 							ex(
-								'Chin Up',
+								'Weighted Chin Up',
 								s(3, 'Weighted if possible'),
 								s(3),
 								s(3),
@@ -2619,7 +2619,7 @@ const armFarm2Weeks: WeekInput[] = [
 					ss(
 						[
 							ex(
-								'Chin Up',
+								'Weighted Chin Up',
 								s(4, 'Weighted if possible'),
 								s(4),
 								s(4),
@@ -2807,7 +2807,7 @@ const armFarm2Weeks: WeekInput[] = [
 					ss(
 						[
 							ex(
-								'Chin Up',
+								'Weighted Chin Up',
 								s(4, 'Weighted if possible'),
 								s(4),
 								s(4),
@@ -2967,7 +2967,7 @@ const drJackedWeeks: WeekInput[] = [
 						120,
 					),
 					// 3. Weighted Chin Ups
-					solo(ex('Chin Up', s(3, 'Weighted'), s(3), s(3)), 120),
+					solo(ex('Weighted Chin Up', s(3, 'Weighted'), s(3), s(3)), 120),
 					// 4. Heavy BB Curls
 					solo(ex('Barbell Curls', ...r(5, 3)), 120),
 					// 5. Heavy DB Shrugs
@@ -3065,7 +3065,7 @@ const drJackedWeeks: WeekInput[] = [
 					// 1. a. Weighted Pull Up + b. BB Bent Over Row
 					ss(
 						[
-							ex('Pull Up', s(4, 'Weighted'), s(4), s(4)),
+							ex('Weighted Pull Up', s(4, 'Weighted'), s(4), s(4)),
 							ex('Barbell Bent Over Rows', ...r(10, 3)),
 						],
 						120,
@@ -3073,7 +3073,7 @@ const drJackedWeeks: WeekInput[] = [
 					// 2. a. Weighted Chin Up + b. BB Rev Grip Bent Rows
 					ss(
 						[
-							ex('Chin Up', s(3, 'Weighted'), s(3), s(3)),
+							ex('Weighted Chin Up', s(3, 'Weighted'), s(3), s(3)),
 							ex('Barbell Reverse Grip Bent Over Rows', ...r(10, 3)),
 						],
 						120,
@@ -3115,7 +3115,7 @@ const drJackedWeeks: WeekInput[] = [
 					// 3. Dips/or Bench Dips (weighted if possible)
 					solo(
 						ex(
-							'Dips or Bench Dips',
+							'Weighted Dips',
 							s(10, 'Weighted if possible'),
 							s(10),
 							s(10),
@@ -3378,7 +3378,7 @@ const drJackedWeeks: WeekInput[] = [
 					// 1. Giant set — 5 rounds: Chin Up + DB Pullover + 1-Arm DB Row
 					ss(
 						[
-							ex('Chin Up', s(3, 'Weighted'), s(3), s(3), s(3), s(3)),
+							ex('Weighted Chin Up', s(3, 'Weighted'), s(3), s(3), s(3), s(3)),
 							ex('DB Pullover', ...r(5, 5)),
 							ex('DB 1-Arm Row', s(5, 'Each arm'), s(5), s(5), s(5), s(5)),
 						],
@@ -3590,7 +3590,7 @@ const drJackedWeeks: WeekInput[] = [
 					solo(ex('DB Pullover', ...r(10, 3)), 120),
 					// 3. Weighted Pullups
 					solo(
-						ex('Pull Up', s(3, 'Weighted if possible'), s(3), s(3), s(3)),
+						ex('Weighted Pull Up', s(3, 'Weighted if possible'), s(3), s(3), s(3)),
 						120,
 					),
 					// 4. a. Rev Grip BB Curl + b. DB Hammer Curls (fill in reps)
@@ -3784,7 +3784,7 @@ const meatWagonWeeks: WeekInput[] = [
 					solo(ex('DB 1-Arm Row', ...r(5, 3)), 120),
 					// 3. Chin Up (slow & strict, weighted)
 					solo(
-						ex('Chin Up', s(3, 'Slow & strict, weighted if possible'), s(3), s(3), s(3)),
+						ex('Weighted Chin Up', s(3, 'Slow & strict, weighted if possible'), s(3), s(3), s(3)),
 						120,
 					),
 					// 4. Weighted Hyperextensions
@@ -3960,7 +3960,7 @@ const meatWagonWeeks: WeekInput[] = [
 						180,
 					),
 					solo(
-						ex('Pull Up', s(3, 'Slow & strict, weighted if possible'), s(3), s(3), s(3)),
+						ex('Weighted Pull Up', s(3, 'Slow & strict, weighted if possible'), s(3), s(3), s(3)),
 						120,
 					),
 					solo(ex('DB 1-Arm Row', ...r(5, 3)), 120),
@@ -4129,7 +4129,7 @@ const meatWagonWeeks: WeekInput[] = [
 					),
 					solo(ex('DB 1-Arm Row', ...r(5, 4)), 120),
 					solo(
-						ex('Chin Up', s(3, 'Slow & strict, add weight if possible'), s(3), s(3), s(3)),
+						ex('Weighted Chin Up', s(3, 'Slow & strict, add weight if possible'), s(3), s(3), s(3)),
 						120,
 					),
 					solo(ex('Weighted Hyperextensions', ...r(7, 3)), 120),
@@ -4296,7 +4296,7 @@ const meatWagonWeeks: WeekInput[] = [
 						180,
 					),
 					solo(
-						ex('Pull Up', s(3, 'Weighted if possible'), s(3), s(3), s(3)),
+						ex('Weighted Pull Up', s(3, 'Weighted if possible'), s(3), s(3), s(3)),
 						120,
 					),
 					solo(ex('DB 1-Arm Row', ...r(5, 3)), 120),
@@ -5806,7 +5806,7 @@ const oakTreeWeeks: WeekInput[] = [
 						[
 							ex('DB RDLs', ...r(10, 4)),
 							ex(
-								'Chin Up',
+								'Weighted Chin Up',
 								s(3, 'weighted'),
 								s(3, 'weighted'),
 								s(3, 'weighted'),
@@ -5919,7 +5919,7 @@ const oakTreeWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'Dips or Bench Dips',
+							'Weighted Dips',
 							s(10, 'weighted if possible'),
 							s(10, 'weighted if possible'),
 							s(10, 'weighted if possible'),
@@ -5941,7 +5941,7 @@ const oakTreeWeeks: WeekInput[] = [
 				exerciseGroups: [
 					solo(
 						ex(
-							'Pull Up',
+							'Weighted Pull Up',
 							s(4, 'weighted if possible, slow & strict'),
 							s(4, 'weighted if possible, slow & strict'),
 							s(4, 'weighted if possible, slow & strict'),
@@ -6007,7 +6007,7 @@ const oakTreeWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'Chin Up',
+							'Weighted Chin Up',
 							s(3, 'weighted'),
 							s(3, 'weighted'),
 							s(3, 'weighted'),
@@ -6092,7 +6092,7 @@ const oakTreeWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'Chin Up',
+							'Weighted Chin Up',
 							s(3, 'weighted'),
 							s(3, 'weighted'),
 							s(3, 'weighted'),
@@ -6251,7 +6251,7 @@ const oakTreeWeeks: WeekInput[] = [
 					ss(
 						[
 							ex(
-								'Pull Up',
+								'Weighted Pull Up',
 								s(3, 'weighted'),
 								s(3, 'weighted'),
 								s(3, 'weighted'),
@@ -6320,7 +6320,7 @@ const oakTreeWeeks: WeekInput[] = [
 					ss(
 						[
 							ex(
-								'Chin Up',
+								'Weighted Chin Up',
 								s(3, 'weighted'),
 								s(3, 'weighted'),
 								s(3, 'weighted'),
@@ -6401,7 +6401,7 @@ const oakTreeWeeks: WeekInput[] = [
 				exerciseGroups: [
 					solo(
 						ex(
-							'Chin Up',
+							'Weighted Chin Up',
 							s(3, 'weighted'),
 							s(3, 'weighted'),
 							s(3, 'weighted'),
@@ -6418,7 +6418,7 @@ const oakTreeWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'Pull Up',
+							'Weighted Pull Up',
 							s(3, 'weighted'),
 							s(3, 'weighted'),
 							s(3, 'weighted'),
@@ -7180,7 +7180,7 @@ const fothWeeks: WeekInput[] = [
 				exerciseGroups: [
 					ss(
 						[
-							ex('Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
+							ex('Weighted Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
 							ex('DB Pullover', ...r(8, 4)),
 						],
 						120,
@@ -7243,7 +7243,7 @@ const fothWeeks: WeekInput[] = [
 				exerciseGroups: [
 					ss(
 						[
-							ex('Pull Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
+							ex('Weighted Pull Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
 							ex('DB Chest Supported 2-Arm Rows', ...r(10, 4)),
 						],
 						180,
@@ -7303,7 +7303,7 @@ const fothWeeks: WeekInput[] = [
 					),
 					solo(
 						ex(
-							'Dips or Bench Dips',
+							'Weighted Dips',
 							...Array.from({ length: 4 }, () => s(10, 'add weight if able')),
 						),
 						120,
@@ -7391,7 +7391,7 @@ const fothWeeks: WeekInput[] = [
 				exerciseGroups: [
 					ss(
 						[
-							ex('Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
+							ex('Weighted Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
 							ex(
 								'Snatch Grip Deadlift',
 								...Array.from({ length: 4 }, () => se(5, FOTH_DL_RANGE)),
@@ -7462,7 +7462,7 @@ const fothWeeks: WeekInput[] = [
 				exerciseGroups: [
 					ss(
 						[
-							ex('Pull Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
+							ex('Weighted Pull Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
 							ex('DB Rear Laterals', ...r(10, 4)),
 						],
 						150,
@@ -7657,7 +7657,7 @@ const fothWeeks: WeekInput[] = [
 				exerciseGroups: [
 					ss(
 						[
-							ex('Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
+							ex('Weighted Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
 							ex('DB Pullover', ...r(10, 4)),
 						],
 						150,
@@ -7729,7 +7729,7 @@ const squatoberWeeks: WeekInput[] = [
 						165,
 					),
 					solo(
-						ex('Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
+						ex('Weighted Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
 						165,
 					),
 					// cardio
@@ -7797,7 +7797,7 @@ const squatoberWeeks: WeekInput[] = [
 						180,
 					),
 					solo(
-						ex('Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
+						ex('Weighted Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
 						180,
 					),
 					solo(ex('Barbell Standing Overhead Press', ...r(5, 4)), 180),
@@ -7870,7 +7870,7 @@ const squatoberWeeks: WeekInput[] = [
 					),
 					solo(ex('Barbell Standing Overhead Press', ...r(5, 4)), 165),
 					solo(
-						ex('Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
+						ex('Weighted Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
 						165,
 					),
 					solo(ex('Close Grip Pushups', ...r(10, 3)), 165),
@@ -7928,7 +7928,7 @@ const squatoberWeeks: WeekInput[] = [
 						165,
 					),
 					solo(
-						ex('Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
+						ex('Weighted Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
 						165,
 					),
 					solo(ex('Barbell Standing Overhead Press', ...r(10, 3)), 165),
@@ -8001,7 +8001,7 @@ const squatoberWeeks: WeekInput[] = [
 						165,
 					),
 					solo(
-						ex('Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
+						ex('Weighted Chin Up', ...Array.from({ length: 4 }, () => s(3, 'weighted'))),
 						165,
 					),
 					solo(ex('Barbell Standing Overhead Press', ...r(5, 4)), 165),
