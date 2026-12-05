@@ -159,10 +159,12 @@ Both routes:
   group into one issue, which works as a ledger. Each record has the action,
   your user id, the removed user and post, the report id and reason,
   `closedReportIds` (every open report it closed) and your note. The route
-  never adds the reported content; only your note can carry text. **An account removal deletes the open reports
-  about that account, and those it filed. This record is the only trace of
-  them;** a report the removed user filed against someone else is gone, so
-  review those before removing the account.
+  never adds the reported content; only your note can carry text. **An account
+  removal deletes the open reports about that account, and those it filed.
+  This record is the only trace of them;** a report the removed user filed
+  against someone else is gone, so review those before removing the account.
+  The list is taken just before the deletion starts, so a report filed in the
+  moments between can be deleted with the account without being listed.
 - return what they did, e.g.
   `{ "removed": "post", "postId", "authorId", "reportId", "closedReportIds" }`.
 - answer `403` unless you're an admin (below), `404` if the report, post or
@@ -204,17 +206,30 @@ Supabase Auth user, then feedback screenshots and post photos in Storage, then
 the `User` row. A failure at the first step leaves everything in place. A later
 failure can leave the Auth user, screenshots or photos already deleted while
 the account row remains. A retry picks up from there and finishes the removal.
-Storage removals are best-effort, too: check for `post_photos.orphaned` or
-"Feedback screenshot removal failed" lines and clean up as above.
+Storage removals are best-effort, too, and each bucket logs its own failure:
+
+- **Post photos:** a `post_photos.orphaned` line, with the paths in `paths`.
+  Delete them from the `post-photos` bucket, as above.
+- **Feedback screenshots:** a "Feedback screenshot removal failed" line, with
+  the paths in `screenshotPaths`. Delete them from the `feedback-screenshots`
+  bucket (Storage → `feedback-screenshots`).
 
 **What an ejected user sees:** their refresh tokens are deleted, so the iOS app
 signs them out within 15 minutes, when the access token expires. A web session
 cookie stays valid until it expires, up to 30 days, because the auth guard
-doesn't check that the user still exists. Their requests then fail, since the
-account and its data are gone. Removal doesn't revoke web sessions; whether it
-should is an open design question. Nothing stops them
-signing up again with the same Apple, Google or email account. There's no ban
-list yet. If they come back, remove the new account the same way.
+doesn't check that the user still exists. The cookie keeps passing the guard;
+whether a request then fails depends on the route, since most look up the
+account or its data, which are gone. Removal doesn't revoke web sessions;
+whether it should is an open design question.
+
+**Removing an admin:** `requireAdmin` checks only `NUXT_ADMIN_USER_IDS`, so a
+removed admin's cookie keeps passing it while their id is listed. To revoke
+admin access, removed account or not, take the id out of
+`NUXT_ADMIN_USER_IDS` on Vercel and redeploy.
+
+**Coming back:** nothing stops a removed user signing up again with the same
+Apple, Google or email account. There's no ban list yet. If they come back,
+remove the new account the same way.
 
 **Nothing to do?** Resolve the report in SQL (below).
 
