@@ -476,10 +476,16 @@ contracts under `docs/`.
       `CHECK (NOT ("isActive" AND ("completedAt" IS NOT NULL OR "archivedAt" IS NOT NULL)))`.
 - [ ] Drop the `StandaloneWorkout.category` column. This is server-only and
       waits on no iOS build, because the API's `category` string can come
-      from the join. (1) Every route that returns `category` reads
-      `categoryRef.name` instead. (2) Deploy that. (3) A contract migration:
-      `categoryId` required for curated rows (CHECK), the
-      `(collectionId, category, order)` uniques moved to `categoryId`,
+      from the join. (1) Reconcile: link every curated row whose
+      `categoryId` is still NULL (a client from before this change inserts
+      the string only), creating any missing `StandaloneCategory` by name,
+      in a migration. Re-running `seed.ts` won't do it, since the seed never
+      updates an existing workout. Then verify that no curated row has a
+      NULL `categoryId`. (2) Only then switch every route that returns
+      `category` to `categoryRef.name`, falling back to the string while
+      the column exists. (3) Deploy that. (4) A contract migration: repeat
+      the reconcile, then `categoryId` required for curated rows (CHECK),
+      the `(collectionId, category, order)` uniques moved to `categoryId`,
       `category` dropped, and the `?category=` catalog filter served
       through the join. Only then can a category be renamed.
 - [ ] Deprecate the `category` API field. This waits on iOS: first a

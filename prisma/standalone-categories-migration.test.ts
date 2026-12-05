@@ -51,6 +51,13 @@ describe('20261207120000_standalone_categories', () => {
     )
   })
 
+  test('names that slugify alike get distinct slugs (-2, -3 … in byte order) instead of failing the migration', () => {
+    // Each name keeps its own row (it must equal its workouts' string), so a
+    // collision is disambiguated rather than merged.
+    expect(code).toMatch(/row_number\(\) OVER \(PARTITION BY "baseSlug" ORDER BY "category" COLLATE "C"\) AS "slugRank"/)
+    expect(code).toMatch(/CASE WHEN "slugRank" = 1 THEN "baseSlug" ELSE "baseSlug" \|\| '-' \|\| "slugRank" END/)
+  })
+
   test('links curated workouts by exact name, and only curated workouts', () => {
     const update = code.match(/UPDATE "StandaloneWorkout"[^;]*;/g) ?? []
     expect(update).toHaveLength(1)

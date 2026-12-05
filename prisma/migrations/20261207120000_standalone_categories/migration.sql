@@ -39,13 +39,29 @@ ALTER TABLE "StandaloneCategory" ENABLE ROW LEVEL SECURITY;
 -- (shared/utils/slug.ts), as 20261203120000_on_demand_catalog does for
 -- workout slugs. The seed upserts the same rows by slug from
 -- prisma/standalone-categories.ts and owns them from here on.
+--
+-- Two distinct names can slugify alike ("DB Only" / "Db Only"). Each still
+-- needs its own row, since a category's name must equal its workouts'
+-- string, so the first in byte order keeps the base slug and the rest get
+-- "-2", "-3", … rather than the unique index failing the migration.
 INSERT INTO "StandaloneCategory" ("id", "slug", "name", "order")
 SELECT
     gen_random_uuid()::text,
-    btrim(regexp_replace(regexp_replace(lower("category"), '[''’]', '', 'g'), '[^a-z0-9]+', '-', 'g'), '-'),
+    CASE WHEN "slugRank" = 1 THEN "baseSlug" ELSE "baseSlug" || '-' || "slugRank" END,
     "category",
     row_number() OVER (ORDER BY "category" COLLATE "C")
-FROM (SELECT DISTINCT "category" FROM "StandaloneWorkout" WHERE "origin" = 'CURATED' AND "category" IS NOT NULL) AS categories;
+FROM (
+    SELECT
+        "category",
+        "baseSlug",
+        row_number() OVER (PARTITION BY "baseSlug" ORDER BY "category" COLLATE "C") AS "slugRank"
+    FROM (
+        SELECT
+            "category",
+            btrim(regexp_replace(regexp_replace(lower("category"), '[''’]', '', 'g'), '[^a-z0-9]+', '-', 'g'), '-') AS "baseSlug"
+        FROM (SELECT DISTINCT "category" FROM "StandaloneWorkout" WHERE "origin" = 'CURATED' AND "category" IS NOT NULL) AS distinct_categories
+    ) AS slugged
+) AS categories;
 
 -- AlterTable. Expand: nullable, and stays nullable in this phase.
 ALTER TABLE "StandaloneWorkout" ADD COLUMN "categoryId" TEXT;
