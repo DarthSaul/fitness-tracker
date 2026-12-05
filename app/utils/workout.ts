@@ -1,13 +1,17 @@
 import type { ActiveWorkoutResponse } from '~/types/workout'
 import type { LoadType } from '~/types/program'
 
+/** Load types whose sets log reps only, with no weight. */
+const REPS_ONLY_LOAD_TYPES: ReadonlySet<string> = new Set<LoadType>(['BODYWEIGHT', 'BAND'])
+
 /**
- * Whether an exercise's sets record a weight. Only EXTERNAL ones do;
- * BODYWEIGHT and BAND log reps only. No load type (an ad-hoc set) keeps the
- * weight field.
+ * Whether an exercise's sets record a weight. BODYWEIGHT and BAND log reps
+ * only; everything else keeps the weight field: EXTERNAL, no load type (an
+ * ad-hoc set), and a value this bundle doesn't know (a PWA tab older than the
+ * server), which the contract decodes as EXTERNAL.
  */
 export function logsWeight(loadType: LoadType | null | undefined): boolean {
-  return loadType == null || loadType === 'EXTERNAL'
+  return loadType == null || !REPS_ONLY_LOAD_TYPES.has(loadType)
 }
 
 /**

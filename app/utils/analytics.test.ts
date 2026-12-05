@@ -1,3 +1,4 @@
+import type { LoadType } from '~/types/program'
 import { describe, test, expect } from 'vitest'
 import type { AnalyticsSessionEntry } from '~/composables/useAnalytics'
 import {
@@ -105,6 +106,7 @@ describe('bodyweight trend (most reps in a set)', () => {
     expect(trendMetricFor('BAND')).toBe('reps')
     expect(trendMetricFor('EXTERNAL')).toBe('e1rm')
     expect(trendMetricFor(undefined)).toBe('e1rm')
+    expect(trendMetricFor('MYSTERY' as LoadType)).toBe('e1rm')
   })
 
   test('trendValue reads the metric off a session', () => {

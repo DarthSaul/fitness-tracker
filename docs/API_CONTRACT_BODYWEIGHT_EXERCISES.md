@@ -14,10 +14,10 @@ Every exercise has a `loadType`:
 | `BODYWEIGHT` | reps only, `weight: null` | most reps in a single set per session (`bestReps`) |
 | `BAND` | reps only, `weight: null` | most reps in a single set per session (`bestReps`) |
 
-**Only `EXTERNAL` logs a weight.** Branch on "is it `EXTERNAL`", not on one
-of the other values, so a value added later stays reps-only. Decode unknown
-values as `EXTERNAL`: an older build then shows a weight field, which the user
-can leave empty.
+**`BODYWEIGHT` and `BAND` are reps-only; every other value logs a weight.**
+Decode an unknown value as `EXTERNAL`: a build older than the server then
+shows a weight field, which the user can leave empty, rather than hiding one
+the exercise needs.
 
 `BAND` is a band-only exercise (Band Pull Aparts). It behaves like
 `BODYWEIGHT` but is kept apart because it does need equipment: don't read
@@ -87,5 +87,5 @@ Adds `exercise.loadType` and a `bestReps` on every history entry:
 
 `bestReps` is the most reps in any one set of the session, or `null` if no
 set recorded reps. It's present for every exercise; chart it when
-`loadType` is anything but `EXTERNAL`. Leave a session with a `null` value off the
+`loadType` is `BODYWEIGHT` or `BAND`. Leave a session with a `null` value off the
 chart; don't plot it at zero.

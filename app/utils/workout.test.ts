@@ -1,4 +1,5 @@
 import { describe, test, expect } from 'vitest'
+import type { LoadType } from '~/types/program'
 import { findNextActiveExercise, initialLogWeight, logsWeight } from './workout'
 
 describe('initialLogWeight', () => {
@@ -32,6 +33,12 @@ describe('logsWeight', () => {
   test('an exercise with no load type keeps the weight field', () => {
     expect(logsWeight(undefined)).toBe(true)
     expect(logsWeight(null)).toBe(true)
+  })
+
+  // A PWA tab on an older bundle can receive a value a newer server added.
+  // The contract decodes it as EXTERNAL: an empty weight field is harmless.
+  test('an unknown load type keeps the weight field', () => {
+    expect(logsWeight('MYSTERY' as LoadType)).toBe(true)
   })
 })
 
