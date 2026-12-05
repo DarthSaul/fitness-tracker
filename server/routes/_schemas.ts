@@ -109,8 +109,8 @@ defineRouteMeta({
 							},
 							loadType: {
 								type: 'string',
-								description: 'BODYWEIGHT: clients hide the weight field and trend on the most reps in a set (bestReps); EXTERNAL sets log weight and trend on e1RM',
-								enum: ['EXTERNAL', 'BODYWEIGHT'],
+								description: 'Only EXTERNAL sets log weight and trend on e1RM. BODYWEIGHT and BAND (band-only): clients hide the weight field and trend on the most reps in a set (bestReps). Decode unknown values as EXTERNAL',
+								enum: ['EXTERNAL', 'BODYWEIGHT', 'BAND'],
 								example: 'EXTERNAL',
 							},
 						},

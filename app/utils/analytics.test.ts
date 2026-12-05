@@ -102,6 +102,7 @@ describe('bodyweight trend (most reps in a set)', () => {
 
   test('trendMetricFor charts reps for bodyweight and e1RM otherwise', () => {
     expect(trendMetricFor('BODYWEIGHT')).toBe('reps')
+    expect(trendMetricFor('BAND')).toBe('reps')
     expect(trendMetricFor('EXTERNAL')).toBe('e1rm')
     expect(trendMetricFor(undefined)).toBe('e1rm')
   })

@@ -12,16 +12,30 @@ Every exercise has a `loadType`:
 |---|---|---|
 | `EXTERNAL` | weight and reps | best e1RM per session (`bestE1rm`) |
 | `BODYWEIGHT` | reps only, `weight: null` | most reps in a single set per session (`bestReps`) |
+| `BAND` | reps only, `weight: null` | most reps in a single set per session (`bestReps`) |
+
+**Only `EXTERNAL` logs a weight.** Branch on "is it `EXTERNAL`", not on one
+of the other values, so a value added later stays reps-only. Decode unknown
+values as `EXTERNAL`: an older build then shows a weight field, which the user
+can leave empty.
+
+`BAND` is a band-only exercise (Band Pull Aparts). It behaves like
+`BODYWEIGHT` but is kept apart because it does need equipment: don't read
+`BODYWEIGHT` as "no equipment" and expect band exercises in it. Filter on
+`equipment` for that.
 
 A loaded version of a bodyweight move is a separate exercise named
 "Weighted …" (Weighted Pushups, Weighted Crunches, Weighted Plank), and it is
-`EXTERNAL`. So a bodyweight exercise never needs a weight field. Decode
-unknown values as `EXTERNAL`.
+`EXTERNAL`. So a reps-only exercise never needs a weight field.
 
-The server derives `loadType` from `equipment`: an exercise is `BODYWEIGHT`
-when none of its equipment adds a load (barbell, EZ bar, dumbbell, kettlebell,
-cable, band or weight plate). A bench, pull-up bar, dip station,
-hyperextension bench or ab wheel only supports the body.
+The server derives `loadType` from `equipment`:
+
+1. `EXTERNAL` when any of its equipment adds a weight (barbell, EZ bar,
+   dumbbell, kettlebell, cable or weight plate). So "Cable or Band …"
+   exercises are `EXTERNAL`: on a cable stack there is a weight to log.
+2. Otherwise `BAND` when it uses a band.
+3. Otherwise `BODYWEIGHT`. A bench, pull-up bar, dip station, hyperextension
+   bench or ab wheel only supports the body.
 
 ## Where `loadType` appears
 
@@ -41,15 +55,15 @@ Core-circuit embeds don't carry it; circuits are timed and log no sets.
 ## Logging sets
 
 Set routes are unchanged. `weight` was already optional and nullable on every
-set route. For a `BODYWEIGHT` exercise:
+set route. For a `BODYWEIGHT` or `BAND` exercise:
 
 - Hide the weight field and column.
 - Send `weight: null` for a new set.
 - When editing a set that already has a weight (logged before the exercise
-  became bodyweight), send the stored weight back unchanged rather than
+  became reps-only), send the stored weight back unchanged rather than
   clearing it.
 
-The server doesn't reject a weight on a bodyweight set.
+The server doesn't reject a weight on a reps-only set.
 
 ## `GET /api/analytics/exercises/:exerciseId`
 
@@ -73,5 +87,5 @@ Adds `exercise.loadType` and a `bestReps` on every history entry:
 
 `bestReps` is the most reps in any one set of the session, or `null` if no
 set recorded reps. It's present for every exercise; chart it when
-`loadType` is `BODYWEIGHT`. Leave a session with a `null` value off the
+`loadType` is anything but `EXTERNAL`. Leave a session with a `null` value off the
 chart; don't plot it at zero.

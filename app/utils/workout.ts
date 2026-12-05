@@ -2,13 +2,22 @@ import type { ActiveWorkoutResponse } from '~/types/workout'
 import type { LoadType } from '~/types/program'
 
 /**
+ * Whether an exercise's sets record a weight. Only EXTERNAL ones do;
+ * BODYWEIGHT and BAND log reps only. No load type (an ad-hoc set) keeps the
+ * weight field.
+ */
+export function logsWeight(loadType: LoadType | null | undefined): boolean {
+  return loadType == null || loadType === 'EXTERNAL'
+}
+
+/**
  * The weight a set's log form starts with: what was logged, else the
- * prescription. A bodyweight set hides the field, so it never falls back to a
+ * prescription. A reps-only set hides the field, so it never falls back to a
  * prescribed weight the user can't see; it only carries a weight already
  * logged, so editing doesn't wipe it.
  */
 export function initialLogWeight(logged: number | null | undefined, prescribed: number | null, loadType: LoadType): number | null {
-  return logged ?? (loadType === 'BODYWEIGHT' ? null : prescribed)
+  return logged ?? (logsWeight(loadType) ? prescribed : null)
 }
 
 /**

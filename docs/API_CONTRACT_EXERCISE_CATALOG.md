@@ -32,7 +32,7 @@ Lists the non-core exercises, sorted by name. Core-circuit exercises stay on
 | `equipment` | `Equipment[]` | Every implement the exercise names or needs. An "X or Y" name ("Cable or Band Pushdowns") lists both, so either filter finds it |
 | `movementPattern` | `MovementPattern` \| null | The one movement trained. `ISOLATION` is single-joint work (curls, raises, pushdowns, shrugs). Null only on a row the catalog hasn't reached yet |
 | `measuredBy` | `MeasuredBy` | How a set is counted: `REPS`, `TIME` (plank, wall sit, mountain climber) or `DISTANCE` (carries) |
-| `loadType` | `LoadType` | `BODYWEIGHT`: log reps only, trend on most reps in a set. `EXTERNAL`: log weight and reps, trend on e1RM. See `API_CONTRACT_BODYWEIGHT_EXERCISES.md` |
+| `loadType` | `LoadType` | `EXTERNAL`: log weight and reps, trend on e1RM. `BODYWEIGHT` and `BAND` (band-only): log reps only, trend on most reps in a set. See `API_CONTRACT_BODYWEIGHT_EXERCISES.md` |
 
 Values:
 
@@ -46,7 +46,7 @@ Values:
   `VERTICAL_PUSH`, `HORIZONTAL_PULL`, `VERTICAL_PULL`, `CARRY`, `CORE`,
   `ISOLATION`
 - `MeasuredBy`: `REPS`, `TIME`, `DISTANCE`
-- `LoadType`: `EXTERNAL`, `BODYWEIGHT`
+- `LoadType`: `EXTERNAL`, `BODYWEIGHT`, `BAND`
 
 Decode unknown values leniently: new values may be added to any of these
 lists, and an older app build should show them rather than fail to decode
