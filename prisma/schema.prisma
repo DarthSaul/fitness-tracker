@@ -524,17 +524,26 @@ model CompletedSet {
 // completion timestamp. Time bounds are also enforced by raw-SQL CHECK
 // constraints matching the API contract (timeSeconds 1..3600, restSeconds
 // 0..3600).
+//
+// sourceStandaloneWorkoutId names the curated interval workout (Core
+// Strength) the plan was copied from by PUT { standaloneWorkoutId }; null for
+// a circuit built by hand. The plan is a copy, so it never changes when the
+// source does.
 model CoreWorkout {
-  id               String    @id @default(cuid())
-  workoutSessionId String    @unique
-  timeSeconds      Int
-  restSeconds      Int
-  completedAt      DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  id                        String    @id @default(cuid())
+  workoutSessionId          String    @unique
+  timeSeconds               Int
+  restSeconds               Int
+  completedAt               DateTime?
+  sourceStandaloneWorkoutId String?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
 
-  workoutSession WorkoutSession        @relation(fields: [workoutSessionId], references: [id], onDelete: Cascade)
-  exercises      CoreWorkoutExercise[]
+  workoutSession          WorkoutSession        @relation(fields: [workoutSessionId], references: [id], onDelete: Cascade)
+  sourceStandaloneWorkout StandaloneWorkout?    @relation(fields: [sourceStandaloneWorkoutId], references: [id], onDelete: SetNull)
+  exercises               CoreWorkoutExercise[]
+
+  @@index([sourceStandaloneWorkoutId])
 }
 
 model CoreWorkoutExercise {
@@ -675,30 +684,39 @@ model StandaloneCollection {
 // collection, which @@unique below can't see (NULLs are distinct). An owned
 // workout that has sessions is never deleted or edited in place: it gets
 // archivedAt, so the sessions keep the exact template they were logged against.
+//
+// An interval workout (intervalTimeSeconds/intervalRestSeconds both set) is a
+// timed circuit, like CoreWorkout: each exercise entry is one work interval,
+// in order, repeats allowed. Curated only; raw CHECK "StandaloneWorkout_interval"
+// keeps the pair together, bounded like CoreWorkout (1..3600 / 0..3600).
+// See docs/API_CONTRACT_CORE_STRENGTH.md.
 model StandaloneWorkout {
-  id           String                  @id @default(cuid())
+  id                  String                  @id @default(cuid())
   // Curated only, write-once (slugify, like Exercise.slug): deep links are
   // filed under it, so a renamed workout keeps its slug.
-  slug         String?                 @unique
-  collectionId String?
-  category     String?
-  order        Int?
-  ownerId      String?
-  origin       StandaloneWorkoutOrigin @default(CURATED)
-  name         String?
-  description  String?
-  archivedAt   DateTime?
+  slug                String?                 @unique
+  collectionId        String?
+  category            String?
+  order               Int?
+  ownerId             String?
+  origin              StandaloneWorkoutOrigin @default(CURATED)
+  name                String?
+  description         String?
+  archivedAt          DateTime?
   // A freestyle session's workout while it is being built: owned, with
   // exactly one session, and invisible outside it (usableStandaloneWorkout).
-  isDraft      Boolean                 @default(false)
-  createdAt    DateTime                @default(now())
-  updatedAt    DateTime                @default(now()) @updatedAt
+  isDraft             Boolean                 @default(false)
+  intervalTimeSeconds Int?
+  intervalRestSeconds Int?
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @default(now()) @updatedAt
 
   collection        StandaloneCollection?      @relation(fields: [collectionId], references: [id], onDelete: Restrict)
   owner             User?                      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   groups            StandaloneWorkoutGroup[]
   sessions          StandaloneWorkoutSession[]
   scheduledWorkouts ScheduledWorkout[]
+  coreWorkoutCopies CoreWorkout[]
 
   @@unique([collectionId, category, order])
   @@index([ownerId])
@@ -866,6 +884,9 @@ model Post {
   /// "Strength on the Go". Nullable until the contract step: the previous
   /// deploy creates STANDALONE shares without it.
   sharedCollectionName String?
+  /// The finished core circuit on a PROGRAM share: the curated circuit's
+  /// name (e.g. "6-Min Core: Classic"), or "Core" for one built by hand.
+  sharedCoreName       String?
   /// Once-per-session guards; nulled if the session is deleted.
   workoutSessionId     String?           @unique
   standaloneSessionId  String?           @unique

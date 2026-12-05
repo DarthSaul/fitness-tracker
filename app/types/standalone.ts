@@ -12,6 +12,13 @@ export interface CatalogWorkout {
   category: string
   order: number
   createdAt: string
+  /**
+   * Both set on an interval workout (a timed circuit such as a Core Strength
+   * workout: each exercise entry is one work interval), otherwise both null.
+   * docs/API_CONTRACT_CORE_STRENGTH.md.
+   */
+  intervalTimeSeconds: number | null
+  intervalRestSeconds: number | null
   _count: { groups: number }
   collection: { slug: string, name: string } | null
 }

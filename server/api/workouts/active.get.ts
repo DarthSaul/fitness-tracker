@@ -23,14 +23,7 @@ export default defineEventHandler(async (event) => {
         workoutExerciseSwaps: true,
         workoutExerciseSkips: true,
         userProgram: true,
-        coreWorkout: {
-          include: {
-            exercises: {
-              orderBy: { order: 'asc' },
-              include: { exercise: { select: { id: true, name: true } } },
-            },
-          },
-        },
+        coreWorkout: { include: coreWorkoutInclude },
       },
     })
 

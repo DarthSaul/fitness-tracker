@@ -80,6 +80,7 @@ describe('GET /api/workouts/:id', () => {
         userProgram: true,
         coreWorkout: {
           include: {
+            sourceStandaloneWorkout: { select: { id: true, slug: true, name: true } },
             exercises: {
               orderBy: { order: 'asc' },
               include: { exercise: { select: { id: true, name: true } } },

@@ -26,10 +26,25 @@ defineRouteMeta({
 /**
  * The post's share snapshot (program name, or a standalone workout's
  * collection name, null for a custom workout or a curated one in no
- * collection), once the session is confirmed as the caller's own
+ * collection; for a program workout, also its finished core circuit's name),
+ * once the session is confirmed as the caller's own
  * and COMPLETED. Someone else's session is the same 404 as a missing one.
  * @throws {H3Error} 404, 409
  */
+/**
+ * A program share's core finisher: the curated circuit's name (e.g. "6-Min
+ * Core: Classic"), "Core" for one built by hand, or null when there is none
+ * or it wasn't finished. Only a curated name may cross into the feed (ADR
+ * 001); interval workouts are curated-only by CHECK, but check anyway.
+ */
+function coreShareName(
+  core: { completedAt: Date | null, sourceStandaloneWorkout: { name: string | null, origin: string } | null } | null,
+): string | null {
+  if (!core?.completedAt) return null
+  const source = core.sourceStandaloneWorkout
+  return source?.origin === 'CURATED' && source.name ? source.name : 'Core'
+}
+
 async function shareColumns(tx: Prisma.TransactionClient, share: WorkoutShareInput, userId: string) {
   const notFound = () => createError({ statusCode: 404, statusMessage: 'Workout not found' })
   const notCompleted = () => createError({ statusCode: 409, statusMessage: 'Workout is not completed' })
@@ -37,11 +52,21 @@ async function shareColumns(tx: Prisma.TransactionClient, share: WorkoutShareInp
   if (share.kind === 'PROGRAM') {
     const session = await tx.workoutSession.findUnique({
       where: { id: share.sessionId },
-      select: { userId: true, status: true, userProgram: { select: { program: { select: { name: true } } } } },
+      select: {
+        userId: true,
+        status: true,
+        userProgram: { select: { program: { select: { name: true } } } },
+        coreWorkout: { select: { completedAt: true, sourceStandaloneWorkout: { select: { name: true, origin: true } } } },
+      },
     })
     if (!session || session.userId !== userId) throw notFound()
     if (session.status !== 'COMPLETED') throw notCompleted()
-    return { sharedWorkoutKind: share.kind, sharedProgramName: session.userProgram.program.name, workoutSessionId: share.sessionId }
+    return {
+      sharedWorkoutKind: share.kind,
+      sharedProgramName: session.userProgram.program.name,
+      sharedCoreName: coreShareName(session.coreWorkout),
+      workoutSessionId: share.sessionId,
+    }
   }
 
   const session = await tx.standaloneWorkoutSession.findUnique({

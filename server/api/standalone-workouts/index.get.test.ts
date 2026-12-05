@@ -78,6 +78,8 @@ describe('GET /api/standalone-workouts', () => {
         name: true,
         description: true,
         createdAt: true,
+        intervalTimeSeconds: true,
+        intervalRestSeconds: true,
         _count: { select: { groups: true } },
         collection: { select: { slug: true, name: true } },
       },

@@ -209,3 +209,29 @@ any standalone share, with one difference: **nothing is named**.
   the session, which may be gone. Should a later
   change need to tell the two apart, add a snapshot column (for example the
   workout's `origin`) when the share is created, never infer it.
+
+## Amendment: core finisher (2026-12-05)
+
+A program session can carry a core finisher, a timed circuit
+(`docs/API_CONTRACT_CORE_STRENGTH.md`). Usually it's copied from a curated
+Core Strength workout. A program share now names the finisher next to the
+program.
+
+- **Column:** `Post.sharedCoreName String?`. It is set when the share is
+  created, from `session → coreWorkout`, in the same read that checks
+  ownership and status.
+  - If the circuit was finished (`completedAt` set), it holds the source's
+    name when the source is curated, e.g. "6-Min Core: Classic". A circuit
+    built by hand gets the fixed label `"Core"`.
+  - Otherwise it is `null`. That covers no circuit, an unfinished one, and
+    every STANDALONE share.
+- **Payload:** `workout: { programName, collectionName, coreName }`. This is
+  additive, so older apps ignore it. Render it as "<program> + <coreName>".
+- **Privacy (ADR 001):** only a curated workout's public name, or a fixed
+  label, leaves the server. The share never includes intervals, timings or
+  exercises. Interval workouts are curated-only (raw CHECK), but the share
+  checks `origin = CURATED` anyway, so a user's own workout name can never
+  cross into the feed.
+- **A snapshot, like the others:** finishing, changing or removing the core
+  circuit after posting doesn't change the post. A share made before the
+  finisher was finished has no `coreName`.

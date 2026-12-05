@@ -8,7 +8,7 @@ defineRouteMeta({
       { name: 'category', in: 'query', required: false, schema: { type: 'string' }, description: 'A single category (e.g. "Upper Push"), across every collection.' },
     ],
     responses: {
-      200: { description: 'Array of { id, slug, name, description, category, order, createdAt, _count { groups }, collection { slug, name } | null }' },
+      200: { description: 'Array of { id, slug, name, description, category, order, createdAt, intervalTimeSeconds, intervalRestSeconds, _count { groups }, collection { slug, name } | null }. The interval pair is set only on an interval workout (a timed circuit, docs/API_CONTRACT_CORE_STRENGTH.md), otherwise both null.' },
       400: { description: 'Invalid collection or category parameter' },
       401: { description: 'Unauthorized' },
       500: { description: 'Internal server error' },
@@ -46,6 +46,8 @@ export default defineEventHandler(async (event) => {
         category: true,
         order: true,
         createdAt: true,
+        intervalTimeSeconds: true,
+        intervalRestSeconds: true,
         _count: { select: { groups: true } },
         collection: { select: { slug: true, name: true, order: true } },
       },

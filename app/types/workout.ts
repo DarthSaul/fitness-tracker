@@ -46,6 +46,9 @@ export interface CoreWorkoutRecord {
   completedAt: string | null
   createdAt: string
   updatedAt: string
+  /** The curated interval workout the plan was copied from; null when built by hand. */
+  sourceStandaloneWorkoutId: string | null
+  sourceStandaloneWorkout: { id: string; slug: string; name: string } | null
   exercises: CoreWorkoutExerciseRecord[]
 }
 

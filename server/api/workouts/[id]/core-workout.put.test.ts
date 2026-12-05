@@ -13,6 +13,7 @@ const txMocks = {
   findManyExercise: vi.fn(),
   upsertCoreWorkout: vi.fn(),
   findUniqueCoreWorkout: vi.fn(),
+  findFirstStandaloneWorkout: vi.fn(),
   deleteManyEntries: vi.fn(),
   createManyEntries: vi.fn(),
 }
@@ -69,6 +70,7 @@ describe('PUT /api/workouts/:id/core-workout', () => {
       const tx = {
         workoutSession: { findUnique: txMocks.findUniqueSession },
         exercise: { findMany: txMocks.findManyExercise },
+        standaloneWorkout: { findFirst: txMocks.findFirstStandaloneWorkout },
         coreWorkout: { upsert: txMocks.upsertCoreWorkout, findUnique: txMocks.findUniqueCoreWorkout },
         coreWorkoutExercise: { deleteMany: txMocks.deleteManyEntries, createMany: txMocks.createManyEntries },
       }
@@ -90,8 +92,8 @@ describe('PUT /api/workouts/:id/core-workout', () => {
     expect(result).toEqual(mockCoreWorkout)
     expect(txMocks.upsertCoreWorkout).toHaveBeenCalledWith({
       where: { workoutSessionId: 'ws001' },
-      update: { timeSeconds: 45, restSeconds: 15, completedAt: null },
-      create: { workoutSessionId: 'ws001', timeSeconds: 45, restSeconds: 15 },
+      update: { timeSeconds: 45, restSeconds: 15, sourceStandaloneWorkoutId: null, completedAt: null },
+      create: { workoutSessionId: 'ws001', timeSeconds: 45, restSeconds: 15, sourceStandaloneWorkoutId: null },
     })
     expect(txMocks.deleteManyEntries).toHaveBeenCalledWith({ where: { coreWorkoutId: 'cw001' } })
     expect(txMocks.createManyEntries).toHaveBeenCalledWith({
@@ -103,6 +105,7 @@ describe('PUT /api/workouts/:id/core-workout', () => {
     expect(txMocks.findUniqueCoreWorkout).toHaveBeenCalledWith({
       where: { id: 'cw001' },
       include: {
+        sourceStandaloneWorkout: { select: { id: true, slug: true, name: true } },
         exercises: {
           orderBy: { order: 'asc' },
           include: { exercise: { select: { id: true, name: true } } },
@@ -274,8 +277,8 @@ describe('PUT /api/workouts/:id/core-workout', () => {
     expect(result).toEqual(mockCoreWorkout)
     expect(txMocks.upsertCoreWorkout).toHaveBeenCalledWith({
       where: { workoutSessionId: 'ws001' },
-      update: { timeSeconds: 45, restSeconds: 15 },
-      create: { workoutSessionId: 'ws001', timeSeconds: 45, restSeconds: 15 },
+      update: { timeSeconds: 45, restSeconds: 15, sourceStandaloneWorkoutId: null },
+      create: { workoutSessionId: 'ws001', timeSeconds: 45, restSeconds: 15, sourceStandaloneWorkoutId: null },
     })
   })
 
@@ -339,5 +342,145 @@ describe('PUT /api/workouts/:id/core-workout', () => {
     expect(mockCreateError).not.toHaveBeenCalledWith(
       expect.objectContaining({ statusCode: 500 }),
     )
+  })
+
+  describe('attaching a curated interval workout ({ standaloneWorkoutId })', () => {
+    const intervalWorkout = {
+      id: 'sw-core-6',
+      intervalTimeSeconds: 45,
+      intervalRestSeconds: 15,
+      groups: [
+        { exercises: [{ exerciseId: 'ex101' }, { exerciseId: 'ex102' }] },
+        { exercises: [{ exerciseId: 'ex101' }] },
+      ],
+    }
+
+    function arrangeHappyPath(session = mockSession) {
+      mockReadBody.mockResolvedValueOnce({ standaloneWorkoutId: 'sw-core-6' })
+      txMocks.findUniqueSession.mockResolvedValueOnce(session)
+      txMocks.findFirstStandaloneWorkout.mockResolvedValueOnce(intervalWorkout)
+      txMocks.findManyExercise.mockResolvedValueOnce(mockCoreExercises)
+      txMocks.upsertCoreWorkout.mockResolvedValueOnce({ id: 'cw001' })
+      txMocks.deleteManyEntries.mockResolvedValueOnce({ count: 0 })
+      txMocks.createManyEntries.mockResolvedValueOnce({ count: 3 })
+      txMocks.findUniqueCoreWorkout.mockResolvedValueOnce(mockCoreWorkout)
+    }
+
+    test('copies the timing and the intervals, in group then exercise order, and records the source', async () => {
+      arrangeHappyPath()
+
+      const event = makeEvent()
+      const result = await (handler as unknown as (e: typeof event) => Promise<unknown>)(event)
+
+      expect(result).toEqual(mockCoreWorkout)
+      expect(txMocks.findFirstStandaloneWorkout).toHaveBeenCalledWith({
+        where: { id: 'sw-core-6', OR: [{ ownerId: null }, { ownerId: 'user001', archivedAt: null, isDraft: false }] },
+        select: {
+          id: true,
+          intervalTimeSeconds: true,
+          intervalRestSeconds: true,
+          groups: {
+            orderBy: { order: 'asc' },
+            select: { exercises: { orderBy: { order: 'asc' }, select: { exerciseId: true } } },
+          },
+        },
+      })
+      expect(txMocks.upsertCoreWorkout).toHaveBeenCalledWith({
+        where: { workoutSessionId: 'ws001' },
+        update: { timeSeconds: 45, restSeconds: 15, sourceStandaloneWorkoutId: 'sw-core-6', completedAt: null },
+        create: { workoutSessionId: 'ws001', timeSeconds: 45, restSeconds: 15, sourceStandaloneWorkoutId: 'sw-core-6' },
+      })
+      expect(txMocks.createManyEntries).toHaveBeenCalledWith({
+        data: [
+          { coreWorkoutId: 'cw001', exerciseId: 'ex101', order: 1 },
+          { coreWorkoutId: 'cw001', exerciseId: 'ex102', order: 2 },
+          { coreWorkoutId: 'cw001', exerciseId: 'ex101', order: 3 },
+        ],
+      })
+    })
+
+    test('keeps completion when attached to a finished session', async () => {
+      arrangeHappyPath({ ...mockSession, status: 'COMPLETED' })
+
+      const event = makeEvent()
+      await (handler as unknown as (e: typeof event) => Promise<unknown>)(event)
+
+      expect(txMocks.upsertCoreWorkout).toHaveBeenCalledWith(expect.objectContaining({
+        update: { timeSeconds: 45, restSeconds: 15, sourceStandaloneWorkoutId: 'sw-core-6' },
+      }))
+    })
+
+    test('throws 404 when the workout is not usable by the caller (another user\'s, archived, a draft, or unknown)', async () => {
+      mockReadBody.mockResolvedValueOnce({ standaloneWorkoutId: 'sw-other' })
+      txMocks.findUniqueSession.mockResolvedValueOnce(mockSession)
+      txMocks.findFirstStandaloneWorkout.mockResolvedValueOnce(null)
+
+      const event = makeEvent()
+      await expect(
+        (handler as unknown as (e: typeof event) => Promise<unknown>)(event),
+      ).rejects.toMatchObject({ statusCode: 404, statusMessage: 'Workout not found' })
+      expect(txMocks.upsertCoreWorkout).not.toHaveBeenCalled()
+    })
+
+    test('throws 400 when the workout is not an interval workout', async () => {
+      mockReadBody.mockResolvedValueOnce({ standaloneWorkoutId: 'upper-push-1' })
+      txMocks.findUniqueSession.mockResolvedValueOnce(mockSession)
+      txMocks.findFirstStandaloneWorkout.mockResolvedValueOnce({ ...intervalWorkout, intervalTimeSeconds: null, intervalRestSeconds: null })
+
+      const event = makeEvent()
+      await expect(
+        (handler as unknown as (e: typeof event) => Promise<unknown>)(event),
+      ).rejects.toMatchObject({ statusCode: 400, statusMessage: 'Not an interval workout' })
+      expect(txMocks.upsertCoreWorkout).not.toHaveBeenCalled()
+    })
+
+    test('checks the session before the workout, so another user\'s session is 404 Not Found', async () => {
+      mockReadBody.mockResolvedValueOnce({ standaloneWorkoutId: 'sw-core-6' })
+      txMocks.findUniqueSession.mockResolvedValueOnce({ ...mockSession, userId: 'other-user' })
+
+      const event = makeEvent()
+      await expect(
+        (handler as unknown as (e: typeof event) => Promise<unknown>)(event),
+      ).rejects.toMatchObject({ statusCode: 404, statusMessage: 'Not Found' })
+      expect(txMocks.findFirstStandaloneWorkout).not.toHaveBeenCalled()
+    })
+
+    test('still rejects a non-core entry (defence in depth)', async () => {
+      mockReadBody.mockResolvedValueOnce({ standaloneWorkoutId: 'sw-core-6' })
+      txMocks.findUniqueSession.mockResolvedValueOnce(mockSession)
+      txMocks.findFirstStandaloneWorkout.mockResolvedValueOnce(intervalWorkout)
+      txMocks.findManyExercise.mockResolvedValueOnce([mockCoreExercises[0], { id: 'ex102', isCore: false }])
+
+      const event = makeEvent()
+      await expect(
+        (handler as unknown as (e: typeof event) => Promise<unknown>)(event),
+      ).rejects.toMatchObject({ statusCode: 400, statusMessage: 'All exercises must be core exercises' })
+    })
+
+    test.each([
+      [{ standaloneWorkoutId: 'sw-core-6', timeSeconds: 45 }],
+      [{ standaloneWorkoutId: 'sw-core-6', restSeconds: 15 }],
+      [{ standaloneWorkoutId: 'sw-core-6', exerciseIds: ['ex101'] }],
+    ])('throws 400 when the body mixes both forms: %j', async (body) => {
+      mockReadBody.mockResolvedValueOnce(body)
+
+      const event = makeEvent()
+      await expect(
+        (handler as unknown as (e: typeof event) => Promise<unknown>)(event),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        statusMessage: 'Send either standaloneWorkoutId or timeSeconds, restSeconds and exerciseIds, not both',
+      })
+      expect(mockTransaction).not.toHaveBeenCalled()
+    })
+
+    test.each([[''], ['   '], [42], [null]])('throws 400 when standaloneWorkoutId is %j', async (standaloneWorkoutId) => {
+      mockReadBody.mockResolvedValueOnce({ standaloneWorkoutId })
+
+      const event = makeEvent()
+      await expect(
+        (handler as unknown as (e: typeof event) => Promise<unknown>)(event),
+      ).rejects.toMatchObject({ statusCode: 400, statusMessage: 'standaloneWorkoutId must be a workout ID string' })
+    })
   })
 })

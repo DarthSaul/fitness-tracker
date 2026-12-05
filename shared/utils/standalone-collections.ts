@@ -8,3 +8,12 @@
  * use the same value.
  */
 export const STRENGTH_ON_THE_GO_SLUG = 'strength-on-the-go'
+
+/**
+ * Slug of the "Core Strength" collection: curated interval workouts (timed
+ * core circuits), run on their own or copied into a program session's core
+ * workout. Released iOS builds never see it, since they only call
+ * `GET /api/standalone-workouts` bare. Contract:
+ * docs/API_CONTRACT_CORE_STRENGTH.md.
+ */
+export const CORE_STRENGTH_SLUG = 'core-strength'
