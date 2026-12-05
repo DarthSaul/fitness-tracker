@@ -74,8 +74,25 @@ describe('seed.ts standalone collections', () => {
   test('creates each workout with its slug, name, optional collection, category and order', () => {
     const createBlock = seedSource.slice(seedSource.indexOf('prisma.standaloneWorkout.create('))
     expect(createBlock.slice(0, 400)).toMatch(
-      /slug: workout\.slug,\s*name: workout\.name,\s*collectionId: workout\.collection \? collectionId\(workout\.collection\) : null,\s*category: workout\.category,\s*order: workout\.order,/,
+      /slug: workout\.slug,\s*name: workout\.name,\s*collectionId: workout\.collection \? collectionId\(workout\.collection\) : null,\s*category: workout\.category,\s*categoryId: categoryId\(workout\.category\),\s*order: workout\.order,/,
     )
+  })
+
+  test('upserts every STANDALONE_CATEGORIES entry by its write-once slug', () => {
+    expect(seedSource).toMatch(/import \{ STANDALONE_CATEGORIES \} from '\.\/standalone-categories'/)
+    const upsert = seedSource.slice(seedSource.indexOf('for (const category of STANDALONE_CATEGORIES)'))
+    expect(upsert.slice(0, 400)).toMatch(
+      /prisma\.standaloneCategory\.upsert\(\{\s*where: \{ slug: category\.slug \},\s*update: \{ name: category\.name, order: category\.order \},\s*create: \{ slug: category\.slug, name: category\.name, order: category\.order \},/,
+    )
+  })
+
+  test('writes categoryId beside the category string (expand phase: released iOS builds read the string)', () => {
+    const createBlock = seedSource.slice(seedSource.indexOf('prisma.standaloneWorkout.create('))
+    expect(createBlock.slice(0, 500)).toMatch(/category: workout\.category,\s*categoryId: categoryId\(workout\.category\),/)
+  })
+
+  test('an unknown category fails the seed rather than leaving categoryId empty', () => {
+    expect(seedSource).toMatch(/throw new Error\(`Unknown standalone category "\$\{name\}"/)
   })
 
   test('the input type keeps category and order required and makes collection optional', () => {

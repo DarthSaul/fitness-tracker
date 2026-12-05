@@ -3,6 +3,7 @@ import { slugify } from '../shared/utils/slug';
 import { CATALOG_ONLY_EXERCISES, CORE_EXERCISES, exerciseDetails } from './exercise-catalog';
 import { STRENGTH_ON_THE_GO_SLUG, CORE_STRENGTH_SLUG } from '../shared/utils/standalone-collections';
 import { CORE_STRENGTH, CORE_STRENGTH_CATEGORY, CORE_STRENGTH_WORKOUTS } from './core-strength-workouts';
+import { STANDALONE_CATEGORIES } from './standalone-categories';
 
 const prisma = new PrismaClient();
 
@@ -8827,6 +8828,24 @@ async function seedStandaloneWorkouts(): Promise<void> {
 		return id;
 	};
 
+	// The migration that introduced categories created these rows from the
+	// workouts' strings; the seed owns them. A workout's `category` string
+	// stays (released iOS builds read it), so a category's name must equal it.
+	const categoryIds = new Map<string, string>();
+	for (const category of STANDALONE_CATEGORIES) {
+		const row = await prisma.standaloneCategory.upsert({
+			where: { slug: category.slug },
+			update: { name: category.name, order: category.order },
+			create: { slug: category.slug, name: category.name, order: category.order },
+		});
+		categoryIds.set(category.name, row.id);
+	}
+	const categoryId = (name: string): string => {
+		const id = categoryIds.get(name);
+		if (!id) throw new Error(`Unknown standalone category "${name}": add it to prisma/standalone-categories.ts`);
+		return id;
+	};
+
 	let created = 0;
 	let skipped = 0;
 	for (const workout of [...standaloneWorkouts, ...coreStrengthWorkouts]) {
@@ -8844,6 +8863,7 @@ async function seedStandaloneWorkouts(): Promise<void> {
 				name: workout.name,
 				collectionId: workout.collection ? collectionId(workout.collection) : null,
 				category: workout.category,
+				categoryId: categoryId(workout.category),
 				order: workout.order,
 				intervalTimeSeconds: workout.interval?.timeSeconds ?? null,
 				intervalRestSeconds: workout.interval?.restSeconds ?? null,

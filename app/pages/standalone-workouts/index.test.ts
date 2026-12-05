@@ -27,6 +27,7 @@ function workout(overrides: Partial<CatalogWorkout>): CatalogWorkout {
     intervalRestSeconds: null,
     _count: { groups: 4 },
     collection: { slug: 'strength-on-the-go', name: 'Strength on the Go' },
+    categoryInfo: { slug: 'upper-push', name: 'Upper Push' },
     ...overrides,
   }
 }

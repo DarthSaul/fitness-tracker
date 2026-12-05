@@ -38,10 +38,11 @@ Every curated workout, in a collection or not. Never a user's own workout
 |---|---|
 | none | Everything |
 | `?collection=<slug>` | One collection. An unknown slug returns `[]`. |
-| `?category=<name>` | One category, across every collection |
+| `?category=<name>` | One category by name, across every collection |
+| `?categorySlug=<slug>` | One category by slug, across every collection. An unknown slug returns `[]`. Prefer it to `category`. |
 
-Both combine. A blank or repeated parameter is `400` (`'Invalid collection'`
-/ `'Invalid category'`).
+All combine. A blank or repeated parameter is `400` (`'Invalid collection'`
+/ `'Invalid category'` / `'Invalid categorySlug'`).
 
 ```json
 [
@@ -54,7 +55,8 @@ Both combine. A blank or repeated parameter is `400` (`'Invalid collection'`
     "order": 1,
     "createdAt": "2026-11-30T13:00:00.000Z",
     "_count": { "groups": 4 },
-    "collection": { "slug": "strength-on-the-go", "name": "Strength on the Go" }
+    "collection": { "slug": "strength-on-the-go", "name": "Strength on the Go" },
+    "categoryInfo": { "slug": "arms-only", "name": "Arms Only" }
   },
   {
     "id": "cm…",
@@ -65,17 +67,39 @@ Both combine. A blank or repeated parameter is `400` (`'Invalid collection'`
     "order": 1,
     "createdAt": "2026-12-03T10:00:00.000Z",
     "_count": { "groups": 3 },
-    "collection": null
+    "collection": null,
+    "categoryInfo": { "slug": "mobility-flow", "name": "Mobility Flow" }
   }
 ]
 ```
 
 **Order:** by collection display order (as `GET /api/standalone-collections`
-lists them), with workouts in no collection last; then `category`, `order`
-and `id`. The order is stable, so you can render it as is.
+lists them), with workouts in no collection last; then category display
+order, category name, `order` and `id`. The order is stable, so you can
+render it as is: grouping consecutive rows by `categoryInfo.slug` gives the
+category sections in display order.
 
 **`slug`** is stable and write-once: use it for deep links and anything you
 persist. `name` and `description` are display text and may change.
+
+## Categories: `categoryInfo` (new, catalog only)
+
+Categories are now a lookup with a stable slug and a display order, shared
+by every collection. Each `GET /api/catalog` row carries the workout's
+category as `categoryInfo: { slug, name }`, beside the `category` string.
+
+- **Key on `categoryInfo.slug`** for anything you persist, filter on or deep
+  link to. `name` is display text.
+- **`category` is unchanged** and still always set on a curated workout. It
+  equals `categoryInfo.name`. Nothing is deprecated yet: it stays until
+  every supported build reads `categoryInfo`, and a later contract will
+  announce it before it changes.
+- **Decode `categoryInfo` as optional.** It is always set on the curated
+  workouts that exist today, but the server doesn't yet require it. A row
+  without it sorts after its collection's linked rows.
+- Only `GET /api/catalog` carries `categoryInfo` for now. Other embeds carry
+  the `category` string only. `GET /api/standalone-workouts/:id` also
+  returns a raw `categoryId`; ignore it.
 
 ## `collection` may be `null` on a curated workout
 
@@ -131,3 +155,7 @@ now `"Arms Only #1"` rather than `"Arms Only"`.
   never returns one.
 - **`category` / `order`:** still required on every curated workout, so a
   build that decodes them as non-optional is safe.
+- **`categoryInfo`, `categorySlug`:** additive. A build that doesn't know
+  them ignores the key. The catalog's sort within a collection now follows
+  category display order, which for today's categories is the same as the
+  alphabetical order it replaced.
