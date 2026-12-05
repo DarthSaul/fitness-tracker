@@ -676,6 +676,28 @@ model StandaloneCollection {
   workouts StandaloneWorkout[]
 }
 
+// A category of the on-demand workout catalog ("Arms Only", "DB Only", …),
+// global rather than per collection. Source of truth for the seed:
+// prisma/standalone-categories.ts.
+//
+// Expand phase: StandaloneWorkout keeps its `category` string, which released
+// iOS builds decode and production's current client reads, beside the new
+// nullable `categoryId`. The seed writes both, and `name` equals the string.
+// The contract phase (once nothing reads the string) makes categoryId
+// required for curated rows and drops `category`; until then, never rename a
+// category. Migration 20261207120000_standalone_categories.
+model StandaloneCategory {
+  id        String   @id @default(cuid())
+  // Write-once, like StandaloneWorkout.slug.
+  slug      String   @unique
+  name      String   @unique
+  // Display order. Not unique, so the seed can reorder one row at a time.
+  order     Int
+  createdAt DateTime @default(now())
+
+  workouts StandaloneWorkout[]
+}
+
 // A workout is CURATED (the on-demand workout catalog: no owner, a name, a
 // slug, a category and an order, and optionally a collection) or user-owned
 // ("My Workouts": an owner and a name, no collection/category/order/slug).
@@ -698,7 +720,11 @@ model StandaloneWorkout {
   // filed under it, so a renamed workout keeps its slug.
   slug                String?                 @unique
   collectionId        String?
+  // Plain string, kept for released iOS builds. See StandaloneCategory.
   category            String?
+  // Curated only (raw CHECK "StandaloneWorkout_category_curated_only").
+  // Nullable in the expand phase.
+  categoryId          String?
   order               Int?
   ownerId             String?
   origin              StandaloneWorkoutOrigin @default(CURATED)
@@ -714,6 +740,7 @@ model StandaloneWorkout {
   updatedAt           DateTime                @default(now()) @updatedAt
 
   collection        StandaloneCollection?      @relation(fields: [collectionId], references: [id], onDelete: Restrict)
+  categoryRef       StandaloneCategory?        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   owner             User?                      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   groups            StandaloneWorkoutGroup[]
   sessions          StandaloneWorkoutSession[]
@@ -722,6 +749,7 @@ model StandaloneWorkout {
 
   @@unique([collectionId, category, order])
   @@index([ownerId])
+  @@index([categoryId])
 }
 
 enum StandaloneWorkoutOrigin {

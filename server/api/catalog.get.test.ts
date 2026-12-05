@@ -5,11 +5,13 @@
  *  - Lists every curated workout (ownerId null), in a collection or not; never
  *    an owned workout or a draft
  *  - Row shape: id, slug, name, description, category, order, createdAt,
- *    _count.groups, collection { slug, name } | null (collection.order is used
- *    for sorting and never leaks)
+ *    _count.groups, collection { slug, name } | null, categoryInfo
+ *    { slug, name } | null (each relation's order is used for sorting and
+ *    never leaks)
  *  - Sort: collection display order, collection-less workouts last, then
- *    category, order, id
- *  - Filters: `collection` (slug) and `category`, alone and together
+ *    category display order, category name, order, id
+ *  - Filters: `collection` (slug), `category` (name) and `categorySlug`,
+ *    alone and together
  *  - Validation: 400 on a blank, whitespace or repeated parameter, before any
  *    query
  *  - Errors: 500 with a structured log when findMany rejects; an H3 error
@@ -36,6 +38,7 @@ function row(
   category: string,
   order: number,
   collection: { slug: string, name: string, order: number } | null,
+  categoryRef: { slug: string, name: string, order: number } | null = null,
 ) {
   return {
     id,
@@ -47,11 +50,13 @@ function row(
     createdAt,
     _count: { groups: 3 },
     collection,
+    categoryRef,
   }
 }
 
 const SOTG = { slug: 'strength-on-the-go', name: 'Strength on the Go', order: 1 }
 const MOBILITY = { slug: 'mobility', name: 'Mobility', order: 2 }
+const ARMS_ONLY = { slug: 'arms-only', name: 'Arms Only', order: 1 }
 
 describe('GET /api/catalog', () => {
   beforeEach(() => {
@@ -72,7 +77,7 @@ describe('GET /api/catalog', () => {
 
     expect(mockFindMany).toHaveBeenCalledWith({
       where: { ownerId: null },
-      orderBy: [{ category: 'asc' }, { order: 'asc' }, { id: 'asc' }],
+      orderBy: [{ categoryRef: { order: 'asc' } }, { category: 'asc' }, { order: 'asc' }, { id: 'asc' }],
       select: {
         id: true,
         slug: true,
@@ -85,6 +90,7 @@ describe('GET /api/catalog', () => {
         intervalRestSeconds: true,
         _count: { select: { groups: true } },
         collection: { select: { slug: true, name: true, order: true } },
+        categoryRef: { select: { slug: true, name: true } },
       },
     })
   })
@@ -105,8 +111,19 @@ describe('GET /api/catalog', () => {
         createdAt,
         _count: { groups: 3 },
         collection: null,
+        categoryInfo: null,
       },
     ])
+  })
+
+  test('exposes the category lookup as categoryInfo { slug, name }, beside the unchanged category string', async () => {
+    mockFindMany.mockResolvedValueOnce([row('sw1', 'Arms Only', 1, SOTG, ARMS_ONLY)])
+
+    const [first] = await (handler as Handler)(makeEvent()) as Record<string, unknown>[]
+
+    expect(first!.category).toBe('Arms Only')
+    expect(first!.categoryInfo).toEqual({ slug: 'arms-only', name: 'Arms Only' })
+    expect(first).not.toHaveProperty('categoryRef')
   })
 
   test('exposes collection as { slug, name } only: the order used for sorting does not leak', async () => {
@@ -142,6 +159,28 @@ describe('GET /api/catalog', () => {
 
     expect(mockFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { ownerId: null, collection: { slug: 'mobility' } } }),
+    )
+  })
+
+  test('filters by category slug across every collection', async () => {
+    mockGetQuery.mockReturnValue({ categorySlug: 'arms-only' })
+    mockFindMany.mockResolvedValueOnce([])
+
+    await (handler as Handler)(makeEvent())
+
+    expect(mockFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { ownerId: null, categoryRef: { slug: 'arms-only' } } }),
+    )
+  })
+
+  test('combines collection and categorySlug', async () => {
+    mockGetQuery.mockReturnValue({ collection: 'strength-on-the-go', categorySlug: 'arms-only' })
+    mockFindMany.mockResolvedValueOnce([])
+
+    await (handler as Handler)(makeEvent())
+
+    expect(mockFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { ownerId: null, collection: { slug: 'strength-on-the-go' }, categoryRef: { slug: 'arms-only' } } }),
     )
   })
 
@@ -181,6 +220,9 @@ describe('GET /api/catalog', () => {
     ['category', 'an empty string', '', 'Invalid category'],
     ['category', 'whitespace only', '   ', 'Invalid category'],
     ['category', 'repeated', ['a', 'b'], 'Invalid category'],
+    ['categorySlug', 'an empty string', '', 'Invalid categorySlug'],
+    ['categorySlug', 'whitespace only', '   ', 'Invalid categorySlug'],
+    ['categorySlug', 'repeated', ['a', 'b'], 'Invalid categorySlug'],
   ])('throws 400 when %s is %s', async (param, _label, value, message) => {
     mockGetQuery.mockReturnValue({ [param]: value })
 

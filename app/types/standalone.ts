@@ -21,6 +21,11 @@ export interface CatalogWorkout {
   intervalRestSeconds: number | null
   _count: { groups: number }
   collection: { slug: string, name: string } | null
+  /**
+   * The category from the lookup table; `name` equals `category`. Null only
+   * on a row not yet linked to one (the server doesn't require it yet).
+   */
+  categoryInfo: { slug: string, name: string } | null
 }
 
 export interface StandaloneWorkoutSet {
