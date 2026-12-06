@@ -100,13 +100,18 @@ Percentage sets ("70% of Bench 1RM") use assumed maxes of bench 205, squat 275
 and deadlift 335 lb. Other lifts add 5 lb in week 2. `alice` and `erin` give
 the profile stats (active program and workout count) something to show.
 
+`me` also has six saved custom workouts for My Workouts
+(`scripts/dev/my-workouts-fixtures.ts`): Push Day, Pull Day, Leg Day,
+Kettlebell Conditioning, Hotel Room Bodyweight and Full Body Express. They
+include supersets, bodyweight sets, a timed set and a carry.
+
 ### Resetting
 
 - `pnpm db:local:seed-social` puts the social graph back as above. It leaves
   workouts and programs alone. Run both to return `fresh` to empty.
 - `pnpm db:local:seed-workouts` puts the workout history back. It **deletes
-  every program run and on-the-go session a fixture account holds**, including
-  workouts you logged by hand while testing. The dates are recomputed from today, so re-run it
+  every program run, on-the-go session and custom workout a fixture account
+  holds**, including workouts you logged or built by hand while testing. The dates are recomputed from today, so re-run it
   after a few days away to keep the streak live.
 - `pnpm db:local:reset` rebuilds everything from empty.
 
