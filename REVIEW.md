@@ -11,9 +11,9 @@ Migrated from CodeRabbit learnings on 2026-12-06.
 
 ## Adding rules
 
-When a PR comment asks you to add a rule here (for example "@claude that is intentional, add a rule to REVIEW.md"):
+When a PR comment asks you to add a rule here, either with `/rule` followed by the reason or with "@claude add a rule to REVIEW.md":
 
-- Add one rule to the section it belongs in, and commit it to the PR's branch. Change nothing else.
+- Add one rule to the section it belongs in, and change nothing else. The rule is committed to the PR's branch.
 - Keep the rule to one or two sentences. Name the file, endpoint, or pattern it applies to, and say why the code is the way it is.
 - If an existing rule already covers the case, widen that rule instead of adding a second one.
 
