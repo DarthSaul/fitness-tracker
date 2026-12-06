@@ -283,11 +283,11 @@ top, in two stages at Tailwind's default breakpoints.
 ### Nitro API Routes
 
 - All routes live under `server/api/` and are auto-registered by Nuxt.
-- Every route imports the Prisma singleton from `server/utils/prisma.ts`.
+- Routes use `prisma`, `logger` and `createError` as Nitro auto-imports. Never add an explicit `prisma` import: it breaks the `vi.stubGlobal('prisma', …)` setup in `vitest.setup.ts`.
 - Protected routes rely on the auth middleware in `server/middleware/auth.ts`.
 - Route files are named with the HTTP method suffix: `index.get.ts`, `index.post.ts`, `[id].patch.ts`, etc.
 - Return objects directly from `defineEventHandler` — Nitro serializes to JSON.
-- Use `createError` from `h3` for error responses with appropriate status codes.
+- Use `createError` (auto-imported) for error responses with appropriate status codes.
 - Validate request bodies with manual inline checks (no Zod) consistent with the existing pattern.
 - **Workout sessions are editable in isolation.** Routes that mutate a `WorkoutSession` or its sets gate on ownership only — never on session status, on an active program, or on the program's current week/day — so a finished workout can always be corrected. Do not reintroduce an `IN_PROGRESS` check. The two deliberate exceptions are `PATCH …/complete` and `DELETE /api/workouts/:id`, which reject a `COMPLETED` session. Client contract: `docs/API_CONTRACT_EDITING_COMPLETED_WORKOUTS.md`.
 - **Workout data is owner-only, always ([ADR 001](docs/social/ADR-001-workouts-always-private.md)).**
@@ -304,7 +304,7 @@ top, in two stages at Tailwind's default breakpoints.
 ### Error Handling
 
 - All API routes should use try/catch and return meaningful error responses.
-- Use `createError` from `h3` for error responses with appropriate status codes.
+- Use `createError` (auto-imported) for error responses with appropriate status codes.
 
 ### Observability
 
@@ -351,8 +351,9 @@ Server-side observability is live. **Do not use `console.log`/`console.error` in
 ### TypeScript
 
 - Strict mode enabled.
-- Prefer explicit types on function signatures.
-- Use Prisma-generated types for database entities — don't duplicate type definitions.
+- Type function parameters explicitly. Leave return types to inference where TypeScript infers them unambiguously, as the composables and simple helpers do.
+- On the server, use Prisma-generated types for database entities — don't duplicate type definitions.
+- Client-facing API types in `app/types/` are hand-written, because JSON serialization turns `Date` into `string`. Don't replace them with `Prisma.*GetPayload` types. Importing a Prisma enum there with `import type` is fine.
 
 ### Git Workflow
 
@@ -374,7 +375,9 @@ Server-side observability is live. **Do not use `console.log`/`console.error` in
 #### PRs & Merging
 
 - Keep PRs small and scoped to a single roadmap item.
-- CodeRabbit runs automated review on every PR.
+- Claude reviews every PR automatically when it is opened, reopened or marked ready for review (`.github/workflows/claude-review.yml`). Drafts are skipped, and a push does not start a new review.
+- The reviewer follows the rules in `REVIEW.md`. Comment `/review` on the PR for another review after addressing feedback.
+- When a finding is wrong because the code is intentional, reply to it with `/rule` and the reason (`.github/workflows/claude-rule.yml`). The rule is committed to `REVIEW.md` on the PR branch. `@claude add a rule to REVIEW.md` does the same through the general `@claude` workflow.
 - Merge to `main` after review.
 - All checklist items in the PR template must be completed (checked) by the submitter before requesting review.
 

@@ -1,0 +1,85 @@
+name: Claude PR Review
+
+# Reviews a pull request once, when it is opened, reopened, or marked ready.
+# Pushes do not start a new review. To ask for another one, the repo owner
+# comments "/review" on the pull request.
+# Rules live in REVIEW.md at the repo root.
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, reopened]
+  issue_comment:
+    types: [created]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Automatic: skip drafts, and skip Dependabot because it cannot read the
+    # token secret. On request: only a "/review" comment from the repo owner
+    # on a pull request.
+    if: |
+      (github.event_name == 'pull_request' &&
+        github.event.pull_request.draft == false &&
+        github.actor != 'dependabot[bot]') ||
+      (github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request &&
+        startsWith(github.event.comment.body, '/review') &&
+        github.event.comment.author_association == 'OWNER')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # A comment event runs against main, so check out the PR head there.
+          ref: ${{ github.event_name == 'issue_comment' && format('refs/pull/{0}/head', github.event.issue.number) || '' }}
+          fetch-depth: 1
+
+      - name: Review pull request
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+
+            Review this pull request.
+
+            First read REVIEW.md at the repo root. Its rules override general
+            best-practice advice and CLAUDE.md where they differ. Never raise a
+            finding that REVIEW.md says not to flag, and always run the checks
+            it lists under "Things to check" when the diff touches those areas.
+
+            Look for bugs, security problems, data-loss risks, broken edge
+            cases, and missing tests for new behaviour. Read the surrounding
+            code before reporting, and only report a finding you have checked
+            against the code. Skip style nits a linter would catch.
+
+            If you have reviewed this pull request before, read your earlier
+            comments first. Do not repeat a finding that has been fixed or
+            answered. Say in the summary which earlier findings are resolved
+            and which remain.
+
+            Report this way:
+            - One inline comment per finding, on the line concerned, starting
+              with its severity: Critical, Major, or Minor.
+            - Then one top-level comment with a short summary: what the PR
+              does, the findings by severity, and anything you could not check.
+            - If there are no findings, say so in the summary and post no
+              inline comments.
+
+            Only post GitHub comments. Do not submit review text as messages.
+
+          claude_args: |
+            --model sonnet
+            --max-turns 30
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"

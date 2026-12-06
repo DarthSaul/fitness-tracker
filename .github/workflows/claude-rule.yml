@@ -1,0 +1,118 @@
+name: Claude Review Rule
+
+# Adds one rule to REVIEW.md when the repo owner comments "/rule" on a pull
+# request, either in the conversation or as a reply to a review finding.
+# Claude may only edit files; this workflow commits REVIEW.md and nothing else.
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+concurrency:
+  group: claude-rule-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  add-rule:
+    if: |
+      startsWith(github.event.comment.body, '/rule') &&
+      github.event.comment.author_association == 'OWNER' &&
+      (github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+    steps:
+      - name: Find the PR branch and the finding being answered
+        id: ctx
+        env:
+          REPLY_TO: ${{ github.event.comment.in_reply_to_id }}
+        run: |
+          pr="repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER"
+          if [ "$(gh api "$pr" --jq '.head.repo.full_name == .base.repo.full_name')" != "true" ]; then
+            echo "This pull request comes from a fork, so its branch cannot be pushed to." >&2
+            exit 1
+          fi
+          echo "head_ref=$(gh api "$pr" --jq '.head.ref')" >> "$GITHUB_OUTPUT"
+
+          delim="FINDING_$(openssl rand -hex 12)"
+          {
+            echo "finding<<$delim"
+            if [ -n "$REPLY_TO" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/pulls/comments/$REPLY_TO" \
+                --jq '"File: \(.path)\nLine: \(.line // .original_line)\n\n\(.body)"'
+            else
+              echo "(none: the request was made in the PR conversation)"
+            fi
+            echo "$delim"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ctx.outputs.head_ref }}
+          fetch-depth: 1
+
+      - name: Write the rule
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+          prompt: |
+            Add one review rule to REVIEW.md at the repo root. Edit that file
+            and nothing else. Do not commit, push, or post comments: a later
+            step does that.
+
+            Follow the "Adding rules" section of REVIEW.md:
+            - Put the rule in the section it belongs in.
+            - Keep it to one or two sentences. Name the file, endpoint, or
+              pattern it applies to, and say why the code is the way it is.
+            - If an existing rule already covers the case, widen that rule
+              instead of adding a second one.
+
+            Read the code the rule is about before writing it, so the file
+            names and behaviour in the rule are accurate.
+
+            The owner's request (the text after "/rule" is their reason):
+            ${{ github.event.comment.body }}
+
+            The review finding this request answers:
+            ${{ steps.ctx.outputs.finding }}
+
+          claude_args: |
+            --model sonnet
+            --max-turns 15
+            --allowedTools "Read,Edit,Glob,Grep"
+
+      - name: Commit REVIEW.md and report
+        env:
+          HEAD_REF: ${{ steps.ctx.outputs.head_ref }}
+        run: |
+          if git diff --quiet -- REVIEW.md; then
+            gh pr comment "$PR_NUMBER" --body "No rule was added: REVIEW.md did not change. See the workflow run for details."
+            exit 0
+          fi
+
+          {
+            echo "Added to \`REVIEW.md\`:"
+            echo
+            echo '```diff'
+            git diff --unified=0 -- REVIEW.md | grep -E '^[+-]' | grep -vE '^(\+\+\+|---) ' || true
+            echo '```'
+          } > "$RUNNER_TEMP/rule-comment.md"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add REVIEW.md
+          git commit -m "docs: add review rule to REVIEW.md"
+          git push origin "HEAD:$HEAD_REF"
+
+          gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/rule-comment.md"
