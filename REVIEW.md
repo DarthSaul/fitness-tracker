@@ -28,7 +28,7 @@ When a PR comment asks you to add a rule here (for example "@claude that is inte
 
 - Return types on composables (such as `useAuth`) and simple helpers are left to inference on purpose. Do not ask for explicit annotations.
 - Vue templates unwrap refs. `:binding="!someRef"` is correct, and `.value` is not needed in templates.
-- Client-facing API types (such as `ProgramSummary` in `app/types/program.ts`) are hand-written on purpose. Do not suggest `Prisma.*GetPayload` types: JSON serialization turns `Date` into `string`, so Prisma types would be wrong on the client.
+- Client-facing API types (such as `ProgramSummary` in `app/types/program.ts`) are hand-written on purpose. Do not suggest `Prisma.*GetPayload` types: JSON serialization turns `Date` into `string`, so Prisma types would be wrong on the client. Importing a Prisma enum there with `import type` is fine.
 - In `server/api/workouts/[id].get.ts` and `server/api/workouts/active.get.ts`, the explicit callback parameter annotations in the skipped-exercise and swap-overlay mappings are a local style. Do not ask to remove only the newer ones.
 
 ### Prisma setup
@@ -46,7 +46,7 @@ When a PR comment asks you to add a rule here (for example "@claude that is inte
 
 - `PATCH /api/workouts/[id]/sets/[setId]` builds its update with a spread. An empty body giving `data: {}` is an intended no-op. No guard is wanted.
 - `POST /api/workouts` accepts retroactive sessions at any valid week/day, including positions ahead of the program's current one. This supports backfilling. Week/day existence is the only check needed.
-- `CompletedSet` already has the DB check constraint `CompletedSet_one_discriminator`, which enforces exactly one of `exerciseSetId` or `programExerciseId`. Do not report it as missing.
+- `CompletedSet` already has the DB check constraint `CompletedSet_one_discriminator`, which enforces exactly one of `exerciseSetId`, `programExerciseId`, or `adhocExerciseName`. Do not report it as missing.
 
 ### Rate limiting order
 
@@ -55,7 +55,7 @@ When a PR comment asks you to add a rule here (for example "@claude that is inte
 
 ### Frontend
 
-- In `app/pages/app.vue`, `/api/user-programs/active` returns 404 when there is no active program. `isActiveProgramFetchError` filters out 404 on purpose and treats it as the empty state. Only non-404 failures are errors.
+- In `app/pages/home.vue`, `/api/user-programs/active` returns 404 when there is no active program. `isActiveProgramFetchError` filters out 404 on purpose and treats it as the empty state. Only non-404 failures are errors.
 
 ### Comments and docs
 
@@ -69,9 +69,9 @@ When a PR comment asks you to add a rule here (for example "@claude that is inte
 
 ## Things to check
 
-### Friends and blocks
+### Follows and blocks
 
-- `withPairLock` in `server/utils/friends.ts` takes `pg_advisory_xact_lock` on the sorted user pair. Block creation and every friend-request mutation must hold it. Friend-request creation must hold it across the block check and the write, including crossed-request acceptance. Unfriend and unblock only delete rows and do not take the lock.
+- `withPairLock` in `server/utils/user-pair.ts` takes `pg_advisory_xact_lock` on the sorted user pair, so "blocked" and "following or requested" can never coexist. Block creation (`POST /api/blocks`), follow creation (`POST /api/following`), and follow-request acceptance (`POST /api/follow-requests/:id/accept`) must hold it across the block check and the write. Unfollowing, declining, removing a follower, and unblocking only delete rows and do not take the lock.
 
 ### Reports
 
