@@ -10,16 +10,17 @@ on:
   pull_request_review_comment:
     types: [created]
 
-concurrency:
-  group: claude-rule-${{ github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: false
-
 jobs:
   add-rule:
     if: |
       startsWith(github.event.comment.body, '/rule') &&
       github.event.comment.author_association == 'OWNER' &&
       (github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request)
+    # On the job, not the workflow: a skipped job never joins the group, so
+    # an unrelated comment (such as Vercel's) cannot cancel a waiting /rule request.
+    concurrency:
+      group: claude-rule-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

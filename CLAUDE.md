@@ -375,7 +375,7 @@ Server-side observability is live. **Do not use `console.log`/`console.error` in
 #### PRs & Merging
 
 - Keep PRs small and scoped to a single roadmap item.
-- Claude reviews every PR automatically when it is opened, reopened or marked ready for review (`.github/workflows/claude-review.yml`). Drafts are skipped, and a push does not start a new review.
+- Claude reviews every PR automatically when it is opened, reopened or marked ready for review (`.github/workflows/claude-review.yml`). Drafts and PRs labelled `roadmap-update` (roadmap-only edits to this file) are skipped, and a push does not start a new review.
 - The reviewer follows the rules in `REVIEW.md`. Comment `/review` on the PR for another review after addressing feedback.
 - When a finding is wrong because the code is intentional, reply to it with `/rule` and the reason (`.github/workflows/claude-rule.yml`). The rule is committed to `REVIEW.md` on the PR branch. `@claude add a rule to REVIEW.md` does the same through the general `@claude` workflow.
 - Merge to `main` after review.

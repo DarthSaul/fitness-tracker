@@ -3,6 +3,8 @@ name: Claude PR Review
 # Reviews a pull request once, when it is opened, reopened, or marked ready.
 # Pushes do not start a new review. To ask for another one, the repo owner
 # comments "/review" on the pull request.
+# Pull requests labelled "roadmap-update" are not reviewed automatically;
+# "/review" still works on them.
 # Rules live in REVIEW.md at the repo root.
 
 on:
@@ -10,10 +12,6 @@ on:
     types: [opened, ready_for_review, reopened]
   issue_comment:
     types: [created]
-
-concurrency:
-  group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: true
 
 jobs:
   review:
@@ -28,6 +26,11 @@ jobs:
         github.event.issue.pull_request &&
         startsWith(github.event.comment.body, '/review') &&
         github.event.comment.author_association == 'OWNER')
+    # On the job, not the workflow: a skipped job never joins the group, so
+    # an unrelated comment (such as Vercel's) cannot cancel a review in progress.
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -36,7 +39,24 @@ jobs:
       issues: write
       id-token: write
     steps:
+      # Read the labels live, not from the event: "gh pr create --label" adds
+      # the label after creating the PR, so the "opened" event can lack it.
+      - name: Check for the roadmap-update label
+        id: label
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          skip=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER" \
+            --jq 'any(.labels[]; .name == "roadmap-update")')
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+          if [ "$skip" = "true" ]; then
+            echo "::notice::Review skipped: this pull request is labelled roadmap-update."
+          fi
+
       - name: Checkout repository
+        if: steps.label.outputs.skip != 'true'
         uses: actions/checkout@v4
         with:
           # A comment event runs against main, so check out the PR head there.
@@ -44,6 +64,7 @@ jobs:
           fetch-depth: 1
 
       - name: Review pull request
+        if: steps.label.outputs.skip != 'true'
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
