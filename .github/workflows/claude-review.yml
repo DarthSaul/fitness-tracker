@@ -13,10 +13,6 @@ on:
   issue_comment:
     types: [created]
 
-concurrency:
-  group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: true
-
 jobs:
   review:
     # Automatic: skip drafts, and skip Dependabot because it cannot read the
@@ -30,6 +26,11 @@ jobs:
         github.event.issue.pull_request &&
         startsWith(github.event.comment.body, '/review') &&
         github.event.comment.author_association == 'OWNER')
+    # On the job, not the workflow: a skipped job never joins the group, so
+    # an unrelated comment (such as Vercel's) cannot cancel a review in progress.
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
